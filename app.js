@@ -3015,7 +3015,7 @@ function settingsDevFeaturesItem(kind) {
       { href: "/api/gamelist-metadata", label: "Fill metadata" },
       { href: "/api/gamelist-mass-add", label: "Mass Import New Additions" },
     ] },
-    { label: "Collection", links: [
+    { label: "Shelf", links: [
       { href: "/api/shelf-metadata", label: "Fill metadata" },
       { href: "/api/shelf-price-audit", label: "Price audit" },
       { href: "/api/shelf-import-digital", label: "Import Digital from Platforms" },
