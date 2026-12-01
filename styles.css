@@ -1171,7 +1171,7 @@ html.theme-gradient .goty-section .column-head h2 .trophy-icon {
 
 .goty-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--goty-card-count, 7), minmax(0, 1fr));
   gap: 10px;
   overflow: visible;
   padding: 12px 12px 18px;
@@ -16618,7 +16618,7 @@ html.theme-light .primary-button.stream-start-action:hover {
 
 @media (max-width: 1120px) {
   .goty-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(min(4, var(--goty-card-count, 7)), minmax(0, 1fr));
   }
 
   .site-footer {
@@ -18952,10 +18952,10 @@ html.theme-light .primary-button.stream-start-action:hover {
   }
 
   .goty-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(min(2, var(--goty-card-count, 7)), minmax(0, 1fr));
   }
 
-  .goty-grid .goty-card:last-child {
+  .goty-grid .goty-card:last-child:nth-child(odd):not(:first-child) {
     grid-column: 1 / -1;
     justify-self: center;
     width: calc((100% - 10px) / 2);

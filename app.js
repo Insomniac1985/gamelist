@@ -3828,16 +3828,11 @@ function renderGameOfTheYear() {
     const game = gameById(picks[key]);
     const isFilled = Boolean(game && candidateIds.has(game.id) && gameOfTheYearGameAllowedForCategory(game, key));
     return { key, labelText, game, isFilled };
-  }).sort((a, b) => Number(b.isFilled) - Number(a.isFilled));
-  el.gotyGrid.innerHTML = gotyCards.map(({ labelText, game, isFilled }, index) => {
+  }).filter(({ isFilled }) => isFilled);
+  el.gotyGrid.style.setProperty("--goty-card-count", String(Math.max(1, gotyCards.length)));
+  el.gotyGrid.hidden = !gotyCards.length;
+  el.gotyGrid.innerHTML = gotyCards.map(({ labelText, game }, index) => {
     const edgeClass = index >= gotyCards.length - 2 ? "goty-card-edge-right" : index === 0 ? "goty-card-edge-left" : "";
-    if (!isFilled) {
-      return `
-        <span class="goty-card goty-card-empty ${edgeClass}" aria-label="${escapeHtml(labelText)}">
-          <span class="goty-cover goty-empty-cover" aria-hidden="true"></span>
-        </span>
-      `;
-    }
     const cover = coverDisplayUrl(game.cover || "") || platformLogo(game.platform || "PS5");
     return `
       <button class="goty-card ${edgeClass}" type="button" data-id="${escapeHtml(game.id)}" aria-label="${escapeHtml(`${labelText}: ${game.title}`)}">
