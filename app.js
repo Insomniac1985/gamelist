@@ -4591,21 +4591,20 @@ function gameOfTheYearExportMarkup({ owner, year, rows, statsGames, theme, logo,
 }
 
 function gameOfTheYearExportGridItems(rows = [], statsGames = [], year = currentGameOfTheYear()) {
-  const shifted = rows.length < GAME_OF_YEAR_CATEGORIES.length;
-  if (!shifted) {
-    return `
-      ${rows.slice(0, 4).map((row, index) => gameOfTheYearExportCard({ ...row, year, index })).join("")}
-      ${gameOfTheYearExportPlatformListMarkup(statsGames)}
-      ${rows.slice(4).map((row, offset) => gameOfTheYearExportCard({ ...row, year, index: offset + 4 })).join("")}
-    `;
-  }
-  const topRows = rows.slice(0, 3);
-  const bottomRows = rows.slice(3);
-  return `
-    ${topRows.map((row, index) => gameOfTheYearExportCard({ ...row, year, index, gridColumn: index + 2, gridRow: 1 })).join("")}
-    ${gameOfTheYearExportPlatformListMarkup(statsGames)}
-    ${bottomRows.map((row, index) => gameOfTheYearExportCard({ ...row, year, index: index + 3, gridColumn: index + 2, gridRow: 2 })).join("")}
-  `;
+  const full = rows.length >= GAME_OF_YEAR_CATEGORIES.length;
+  const centeredPlatforms = rows.length === 6;
+  const columns = full ? 4 : 3;
+  const startColumn = full || centeredPlatforms ? 1 : 2;
+  const cards = rows.map((row, index) => gameOfTheYearExportCard({
+    ...row, year, index,
+    gridColumn: startColumn + index % columns,
+    gridRow: Math.floor(index / columns) + 1,
+  })).join("");
+  const platformColumn = centeredPlatforms ? 4 : startColumn + Math.max(0, rows.length - columns);
+  const platformPosition = centeredPlatforms
+    ? "grid-column:4;grid-row:1 / span 2;align-self:center;grid-template-rows:0 304px;height:304px;gap:0"
+    : `grid-column:${platformColumn};grid-row:2`;
+  return `${cards}${gameOfTheYearExportPlatformListMarkup(statsGames, platformPosition)}`;
 }
 
 function gameOfTheYearExportFooterLines(twitchUrl, siteUrl) {
@@ -4632,7 +4631,7 @@ function gameOfTheYearExportTopStatsMarkup(year, games = []) {
   `;
 }
 
-function gameOfTheYearExportPlatformListMarkup(games = []) {
+function gameOfTheYearExportPlatformListMarkup(games = [], positionStyle = "") {
   const platforms = countBy(games, statsPlatformLabel);
   if (!platforms.length) return "";
   const groupedPlatforms = new Map();
@@ -4652,7 +4651,7 @@ function gameOfTheYearExportPlatformListMarkup(games = []) {
     if (game.platinum) completedByPlatform.set(platform, (completedByPlatform.get(platform) || 0) + 1);
   });
   return `
-    <div class="goty-export-item goty-export-platform-item">
+    <div class="goty-export-item goty-export-platform-item"${positionStyle ? ` style="${escapeHtml(positionStyle)}"` : ""}>
       <article class="goty-export-platform-card ${completedByPlatform.size ? "has-completed" : ""}">
         <div class="goty-export-platform-head"><span>${escapeHtml(tt("Platform"))}</span>${completedByPlatform.size ? `<span aria-hidden="true"></span>` : ""}<span>${escapeHtml(tt("Played"))}</span><span>${escapeHtml(tt("Playtime"))}</span></div>
         <div class="goty-export-platform-list" style="--platform-count:${platforms.length}">
@@ -5444,8 +5443,9 @@ function gameOfTheYearExportCss({ theme, main, accent, gradient, bg, glowPrimary
       min-height: 26px;
       box-sizing: border-box;
       width: auto;
-      max-width: 132px;
-      min-width: 0;
+      max-width: none;
+      min-width: max-content;
+      flex: 0 0 auto;
       padding: 4px 8px 4px 4px;
       color: ${text};
       border: 1px solid ${line};
@@ -5514,9 +5514,11 @@ function gameOfTheYearExportCss({ theme, main, accent, gradient, bg, glowPrimary
       height: 16px;
     }
     .goty-export-poster .platform-label {
-      overflow: hidden;
+      overflow: visible;
+      flex: 0 0 auto;
+      max-width: none;
       font: 800 13px/1 ${bodyFont};
-      text-overflow: ellipsis;
+      text-overflow: clip;
       white-space: nowrap;
     }
     .goty-export-poster .platform-count {
