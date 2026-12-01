@@ -3842,13 +3842,17 @@ function renderGameOfTheYear() {
     const isFilled = Boolean(game && candidateIds.has(game.id) && gameOfTheYearGameAllowedForCategory(game, key));
     return { key, labelText, game, isFilled };
   }).filter(({ isFilled }) => isFilled);
+  const wrappedColumns = gotyCards.length > 2 ? Math.min(3, Math.ceil(gotyCards.length / 2)) : Math.max(1, gotyCards.length);
   el.gotyGrid.style.setProperty("--goty-card-count", String(Math.max(1, gotyCards.length)));
+  el.gotyGrid.style.setProperty("--goty-wrapped-columns", String(wrappedColumns));
+  el.gotyGrid.style.setProperty("--goty-bottom-start", String(wrappedColumns - gotyCards.length % wrappedColumns + 1));
   el.gotyGrid.hidden = !gotyCards.length;
   el.gotyGrid.innerHTML = gotyCards.map(({ labelText, game }, index) => {
     const edgeClass = index >= gotyCards.length - 2 ? "goty-card-edge-right" : index === 0 ? "goty-card-edge-left" : "";
+    const bottomStartClass = index === gotyCards.length - gotyCards.length % wrappedColumns && gotyCards.length % wrappedColumns ? "goty-card-centered-row-start" : "";
     const cover = coverDisplayUrl(game.cover || "") || platformLogo(game.platform || "PS5");
     return `
-      <button class="goty-card ${edgeClass}" type="button" data-id="${escapeHtml(game.id)}" aria-label="${escapeHtml(`${labelText}: ${game.title}`)}">
+      <button class="goty-card ${edgeClass} ${bottomStartClass}" type="button" data-id="${escapeHtml(game.id)}" aria-label="${escapeHtml(`${labelText}: ${game.title}`)}">
         <span class="goty-category">${escapeHtml(labelText)}</span>
         <span class="goty-cover"><img src="${escapeHtml(cover)}" alt="" loading="lazy" decoding="async"></span>
         ${gameOfTheYearHoverInfo(game, "goty-hover-info")}

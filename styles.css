@@ -25708,3 +25708,17 @@ textarea {
 }
 
 .shelf-page .shelf-grid .game-card .card-actions > .shelf-add-backlog-action { padding-block: 6px; }
+
+@media (min-width: 690px) and (max-width: 1120px) {
+  .goty-grid {
+    grid-template-columns: repeat(calc(var(--goty-wrapped-columns, 3) * 2), minmax(0, 1fr));
+  }
+
+  .goty-grid > .goty-card {
+    grid-column: span 2;
+  }
+
+  .goty-grid > .goty-card-centered-row-start {
+    grid-column: var(--goty-bottom-start, 2) / span 2;
+  }
+}
