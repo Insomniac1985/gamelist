@@ -5,6 +5,7 @@ export const LANGUAGES = [
 
 const STRINGS = {
   "es-ES": {
+    "Mass delete games": "Eliminar juegos en masa",
     "Only Backlog": "Solo Backlog",
     "Lend": "Prestar",
     "Returned": "Devuelto",

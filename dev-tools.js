@@ -52,3 +52,8 @@ if (heading) {
   header.append(column);
   column.append(display);
 }
+
+// Reveal the first frame only after the theme, component layout and fonts agree.
+document.body.getBoundingClientRect();
+await document.fonts.ready;
+document.documentElement.classList.remove("dev-tools-loading");

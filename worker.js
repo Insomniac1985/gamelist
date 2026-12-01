@@ -7,6 +7,7 @@ import * as cover from "./functions/api/cover.js";
 import * as igdbAccount from "./functions/api/igdb-account.js";
 import * as gamelistMassAdd from "./functions/api/gamelist-mass-add.js";
 import * as gamelistMetadata from "./functions/api/gamelist-metadata.js";
+import * as massDeleteGames from "./functions/api/mass-delete-games.js";
 import * as achievementCompletionsByYear from "./functions/api/achievement-completions-by-year.js";
 import * as completedGamesByYear from "./functions/api/completed-games-by-year.js";
 import * as gamelistGamesByList from "./functions/api/gamelist-games-by-list.js";
@@ -48,6 +49,7 @@ const routes = {
   "/api/gamelist-games-by-list": gamelistGamesByList,
   "/api/gamelist-mass-add": gamelistMassAdd,
   "/api/gamelist-metadata": gamelistMetadata,
+  "/api/mass-delete-games": massDeleteGames,
   "/api/prices": prices,
   "/api/pricecharting-account": priceChartingAccount,
   "/api/psn-trophies-by-year": psnTrophiesByYear,
