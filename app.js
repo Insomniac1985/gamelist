@@ -767,7 +767,8 @@ function logStatusLines(status, theme = "shabii", editorStatus = "NOT LOGGED IN"
   };
   const secretStatus = (value) => Boolean(value) ? "true" : "false";
   const psnApiStatus = accountApiStatus(status.working?.PSN, state.settings.psnUser, status.PSN_NPSSO);
-  const psnTokenStatus = !status.PSN_NPSSO ? "" : Number.isFinite(status.PSN_TOKEN_DAYS_LEFT) ? status.PSN_TOKEN_DAYS_LEFT === 0 ? "refresh needed today" : `refresh in ${status.PSN_TOKEN_DAYS_LEFT} ${status.PSN_TOKEN_DAYS_LEFT === 1 ? "day" : "days"}` : "refresh date unavailable";
+  const psnStatusDaysLeft = Number.isFinite(status.PSN_TOKEN_DAYS_LEFT) ? Math.max(0, status.PSN_TOKEN_DAYS_LEFT) : null;
+  const psnTokenStatus = !status.PSN_NPSSO ? "" : Number.isFinite(psnStatusDaysLeft) ? psnStatusDaysLeft === 0 ? "refresh needed today" : `refresh in ${psnStatusDaysLeft} ${psnStatusDaysLeft === 1 ? "day" : "days"}` : "refresh date unavailable";
   const statusLines = [
     ...(theme !== "shabii" ? [["UPDATE", apiStatus(status.UPDATE)]] : []),
     ["EDITOR", String(editorStatus || "not logged in").toLowerCase()],
@@ -1402,7 +1403,10 @@ function bindEvents() {
   el.settingsPsnConnect?.addEventListener("click", beginPsnConnection);
   el.settingsPsnTokenPage?.addEventListener("click", openPsnTokenPage);
   el.settingsPsnUser?.addEventListener("input", () => { el.settingsPsnConfirm.disabled = !el.settingsPsnUser.value.trim(); });
-  el.settingsPsnDisconnect?.addEventListener("click", disconnectPsnAccount);
+  el.settingsPsnDisconnect?.addEventListener("click", () => {
+    if (psnConnectionNeedsReconnect()) beginPsnConnection();
+    else disconnectPsnAccount();
+  });
   el.settingsPsnNpsso?.addEventListener("paste", () => window.setTimeout(showPsnAccountIdEntry, 0));
   el.settingsPsnConfirm?.addEventListener("click", finishPsnConnection);
   [el.settingsPsnNpsso, el.settingsSteamApiKey, el.settingsXboxApiKey, el.settingsIgdbClientId, el.settingsIgdbClientSecret].forEach((input) => {
@@ -2407,7 +2411,7 @@ async function refreshPsnConnectionStatus() {
     const response = await fetch("/api/psn-account?action=status", { cache: "no-store" });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Could not check PlayStation connection.");
-    psnTokenDaysLeft = Number.isFinite(data.tokenDaysLeft) ? data.tokenDaysLeft : null;
+    psnTokenDaysLeft = Number.isFinite(data.tokenDaysLeft) ? Math.max(0, data.tokenDaysLeft) : null;
     setPsnConnectionState(Boolean(data.connected));
   } catch (error) {
     el.settingsPsnStatus.textContent = error.message;
@@ -2415,7 +2419,12 @@ async function refreshPsnConnectionStatus() {
   }
 }
 
+function psnConnectionNeedsReconnect() {
+  return Number.isFinite(psnTokenDaysLeft) && psnTokenDaysLeft < 10;
+}
+
 function setPsnConnectionState(connected) {
+  if (Number.isFinite(psnTokenDaysLeft)) psnTokenDaysLeft = Math.max(0, psnTokenDaysLeft);
   const accountId = String(state.settings.psnUser || "").trim();
   const daysLeft = Number.isFinite(psnTokenDaysLeft)
     ? ` · ${psnTokenDaysLeft === 0 ? "refresh needed today" : `${psnTokenDaysLeft} ${psnTokenDaysLeft === 1 ? "day" : "days"} until refresh is needed`}`
@@ -2425,6 +2434,7 @@ function setPsnConnectionState(connected) {
   el.settingsPsnConnect.hidden = connected;
   el.settingsPsnTokenPage.hidden = true;
   el.settingsPsnDisconnect.hidden = !connected;
+  el.settingsPsnDisconnect.textContent = tt(psnConnectionNeedsReconnect() ? "Reconnect" : "Disconnect");
   el.settingsPsnIntro.hidden = connected;
   el.settingsPsnCallback.hidden = connected;
   el.settingsPsnPasteInfo.hidden = true;
@@ -2437,6 +2447,9 @@ function setPsnConnectionState(connected) {
 }
 
 function beginPsnConnection() {
+  el.settingsPsnDisconnect.hidden = true;
+  el.settingsPsnStatus.hidden = true;
+  el.settingsPsnIntro.hidden = false;
   window.open("https://www.playstation.com/", "_blank", "noopener");
   el.settingsPsnConnect.hidden = true;
   el.settingsPsnCallback.hidden = false;
@@ -2500,7 +2513,7 @@ async function finishPsnConnection() {
     if (!response.ok) throw new Error(data.error || "Could not connect PlayStation.");
     el.settingsPsnNpsso.value = "";
     state.settings.psnUser = onlineId;
-    psnTokenDaysLeft = Number.isFinite(data.tokenDaysLeft) ? data.tokenDaysLeft : null;
+    psnTokenDaysLeft = Number.isFinite(data.tokenDaysLeft) ? Math.max(0, data.tokenDaysLeft) : null;
     persistLocalSettings();
     await persistCloud();
     setPsnConnectionState(true);
@@ -3828,19 +3841,18 @@ function renderGameOfTheYear() {
     const game = gameById(picks[key]);
     const isFilled = Boolean(game && candidateIds.has(game.id) && gameOfTheYearGameAllowedForCategory(game, key));
     return { key, labelText, game, isFilled };
-  }).sort((a, b) => Number(b.isFilled) - Number(a.isFilled));
-  el.gotyGrid.innerHTML = gotyCards.map(({ labelText, game, isFilled }, index) => {
+  }).filter(({ isFilled }) => isFilled);
+  const wrappedColumns = gotyCards.length > 2 ? Math.min(3, Math.ceil(gotyCards.length / 2)) : Math.max(1, gotyCards.length);
+  el.gotyGrid.style.setProperty("--goty-card-count", String(Math.max(1, gotyCards.length)));
+  el.gotyGrid.style.setProperty("--goty-wrapped-columns", String(wrappedColumns));
+  el.gotyGrid.style.setProperty("--goty-bottom-start", String(wrappedColumns - gotyCards.length % wrappedColumns + 1));
+  el.gotyGrid.hidden = !gotyCards.length;
+  el.gotyGrid.innerHTML = gotyCards.map(({ labelText, game }, index) => {
     const edgeClass = index >= gotyCards.length - 2 ? "goty-card-edge-right" : index === 0 ? "goty-card-edge-left" : "";
-    if (!isFilled) {
-      return `
-        <span class="goty-card goty-card-empty ${edgeClass}" aria-label="${escapeHtml(labelText)}">
-          <span class="goty-cover goty-empty-cover" aria-hidden="true"></span>
-        </span>
-      `;
-    }
+    const bottomStartClass = index === gotyCards.length - gotyCards.length % wrappedColumns && gotyCards.length % wrappedColumns ? "goty-card-centered-row-start" : "";
     const cover = coverDisplayUrl(game.cover || "") || platformLogo(game.platform || "PS5");
     return `
-      <button class="goty-card ${edgeClass}" type="button" data-id="${escapeHtml(game.id)}" aria-label="${escapeHtml(`${labelText}: ${game.title}`)}">
+      <button class="goty-card ${edgeClass} ${bottomStartClass}" type="button" data-id="${escapeHtml(game.id)}" aria-label="${escapeHtml(`${labelText}: ${game.title}`)}">
         <span class="goty-category">${escapeHtml(labelText)}</span>
         <span class="goty-cover"><img src="${escapeHtml(cover)}" alt="" loading="lazy" decoding="async"></span>
         ${gameOfTheYearHoverInfo(game, "goty-hover-info")}
@@ -4150,7 +4162,7 @@ function renderGameOfTheYearPicker(games, picks) {
     return `
     <section class="goty-picker-field" data-goty-category="${escapeHtml(key)}">
       <div class="goty-picker-head">
-        <span class="goty-picker-category">${escapeHtml(labelText)}</span>
+        <span class="goty-picker-category">${escapeHtml(labelText)}${gameOfTheYearCategoryOptional(key) ? ` <small class="goty-picker-optional">(${escapeHtml(tt("Optional"))})</small>` : ""}</span>
         <strong>${selectedGame ? escapeHtml(selectedGame.title) : ""}</strong>
         <div class="goty-picker-navs">
           <button class="icon-button playing-slider-button goty-choice-nav" type="button" data-goty-scroll="-1" title="${escapeHtml(tt("Previous games"))}" aria-label="${escapeHtml(tt("Previous games"))}">${gotyPickerArrowIcon("left")}</button>
@@ -4245,7 +4257,7 @@ async function saveGameOfTheYearFromForm(event) {
   const candidates = gameOfTheYearCandidateGames(year);
   const categories = gameOfTheYearCategoriesForYear(year, candidates);
   if (!gameOfTheYearCategoriesValid(picks, categories, candidates)) {
-    showToast(tt("Choose a game for every category."), "error");
+    showToast(tt("Choose a game for every required category."), "error");
     return;
   }
   state.settings = normalizeSettings({
@@ -5590,7 +5602,7 @@ function gameOfTheYearExportTitleLineHeight(theme) {
 
 function gameOfTheYearExportTitleSize(theme) {
   if (theme.accentFont === "pokemon") return 66;
-  if (theme.accentFont === "mata") return 40;
+  if (theme.accentFont === "mata") return 30;
   return 53;
 }
 
@@ -5602,7 +5614,7 @@ function gameOfTheYearExportTitleTop(theme) {
 function gameOfTheYearExportCategoryTitleSize(theme) {
   if (theme.accentFont === "pokemon") return 26;
   if (theme.accentFont === "michroma") return 18;
-  if (theme.accentFont === "mata") return 18;
+  if (theme.accentFont === "mata") return 14;
   return 22;
 }
 
