@@ -2,16 +2,23 @@
 .dev-tools .mass-delete-tabs { --mobile-tab-count: 5; position: relative; top: auto; margin: 0; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .dev-tools .mass-delete-tabs button { min-width: 0; padding-inline: 4px; background: transparent; }
 .dev-tools .mass-delete-search { display: grid; gap: 6px; flex: 1 1 240px; }
+.dev-tools .mass-delete-toolbar, .dev-tools .mass-delete-filters { align-items: end; }
+.dev-tools .mass-delete-toolbar > button { min-height: 43px; }
+.dev-tools .mass-delete-filters > label { display: grid; gap: 6px; flex: 1 1 190px; min-width: 0; }
+.dev-tools .mass-delete-list-head { justify-content: space-between; }
+.dev-tools #gameCount { margin-left: auto; }
 .dev-tools .mass-delete-list { display: grid; gap: 8px; padding: 0; }
 .dev-tools .mass-delete-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .dev-tools .mass-delete-pair.has-linked { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dev-tools .mass-delete-linked { display: grid; gap: 8px; min-width: 0; }
 .dev-tools .mass-delete-row { display: flex; align-items: center; gap: 12px; min-width: 0; width: 100%; padding: 12px; text-align: left; }
-.dev-tools .mass-delete-row[aria-pressed="true"], .dev-tools .mass-delete-linked.is-selected .game-row { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+.dev-tools .mass-delete-row[data-selected="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+.dev-tools .mass-delete-row.check-filter { min-height: 0; }
+.dev-tools .mass-delete-link-check { padding: 0; min-height: 0; background: transparent; border: 0; border-radius: 0; flex: 0 0 auto; }
+.dev-tools .mass-delete-linked .mass-delete-row { flex-wrap: wrap; }
 .dev-tools .mass-delete-row .mass-delete-fallback { object-fit: contain; }
 .dev-tools .mass-delete-copy { min-width: 0; flex: 1; }
 .dev-tools .mass-delete-copy :is(strong, small) { display: block; overflow-wrap: anywhere; }
-.dev-tools .mass-delete-mark { flex: 0 0 24px; text-align: center; color: var(--accent-2); }
 .dev-tools #confirmDelete { max-width: min(680px, calc(100vw - 24px)); }
 .dev-tools #confirmGames { max-height: 45vh; overflow: auto; padding-left: 22px; }
 @media (max-width: 689px) {

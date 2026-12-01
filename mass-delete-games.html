@@ -26,13 +26,17 @@
       <button type="button" role="tab" aria-selected="false" aria-controls="gamesPanel" data-list="wanted"><span class="label">Wishlist</span></button>
       <button type="button" role="tab" aria-selected="false" aria-controls="gamesPanel" data-list="finished"><span class="label">Finished</span></button>
     </nav>
-    <div class="actions">
+    <div class="actions mass-delete-toolbar">
       <label class="mass-delete-search"><span>Search games</span><input id="search" type="search" placeholder="Title or platform"></label>
       <button class="ghost-button" id="selectAll" type="button" disabled>Select all shown</button>
       <button class="ghost-button" id="clear" type="button" disabled>Clear selection</button>
-      <label class="check-filter toggle-check"><input id="alsoLinked" type="checkbox"><span>ALSO DELETE LINKED</span></label>
     </div>
-    <div class="actions"><p id="selectionCount" role="status">No games selected.</p><button class="danger-button" id="deleteSelected" type="button" disabled>Delete selected</button></div>
+    <div class="actions mass-delete-filters">
+      <label><span>Platform</span><select id="platform"><option value="all">All platforms</option></select></label>
+      <div class="unified-media-toggle" id="mediaToggle" role="group" aria-label="Collection format"></div>
+      <label><span>Order</span><select id="order"><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="platform">Platform</option><option value="added-desc">Newest added</option><option value="added-asc">Oldest added</option><option value="custom">Custom order</option></select></label>
+    </div>
+    <div class="actions mass-delete-list-head"><div class="actions"><p id="selectionCount" role="status">0 listings to delete.</p><button class="danger-button" id="deleteSelected" type="button" disabled>Delete selected</button></div><p id="gameCount" role="status">0 games</p></div>
     <p id="status" role="status">Loading games…</p>
     <div id="gamesPanel" role="tabpanel" aria-label="Backlog"><div class="card-list list-view mass-delete-list" id="games"></div></div>
     <dialog class="modal" id="confirmDelete" aria-labelledby="confirmTitle">

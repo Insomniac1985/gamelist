@@ -12862,10 +12862,15 @@ html.theme-light .settings-category-card {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.settings-data-actions:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .settings-data-actions .ghost-button {
   width: 100%;
   min-height: var(--settings-control-height, 42px);
   padding-inline: 10px;
+  text-decoration: none;
 }
 
 .settings-csv-data {

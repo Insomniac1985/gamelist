@@ -2987,6 +2987,10 @@ function settingsCsvDataItem() {
   return `
     <article class="settings-layout-card settings-data-card">
       <div class="settings-theme-select settings-csv-groups">
+        <div class="settings-csv-row">
+          <div class="settings-csv-label"><span>${escapeHtml(tt("Mass delete games"))}</span></div>
+          <div class="settings-data-actions"><a class="ghost-button" href="/mass-delete-games.html" target="_blank" rel="noreferrer">${escapeHtml(tt("Manage"))}</a></div>
+        </div>
         ${rows.map(([key, label, detail]) => `
           <div class="settings-csv-row">
             <div class="settings-csv-label">

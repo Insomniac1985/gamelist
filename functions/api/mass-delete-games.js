@@ -36,7 +36,7 @@ export async function deletionCatalogue({ gamelist, shelf }) {
     let section = ["new", "backlog", "upcoming", "wanted"].includes(game.section) ? game.section : "wanted";
     if (section === "wanted" && String(game.preorderStore || "").trim()) section = "upcoming";
     const list = store === "shelf" ? (game.pendingCollection ? "new" : "shelf") : game.completedAt ? "finished" : game.playing ? "playing" : section;
-    return { key, id: game.id, store, list, title: game.title || "Untitled game", platform: game.platform || "", cover: game.cover || "", revision, links: [...links.get(key)].sort() };
+    return { key, id: game.id, store, list, title: game.title || "Untitled game", platform: game.platform || "", cover: game.cover || "", digital: Boolean(game.digital || game.dlc), order: Number.isFinite(Number(game.order)) ? Number(game.order) : Number.MAX_SAFE_INTEGER, addedAt: game.addedAt || game.createdAt || "", revision, links: [...links.get(key)].sort() };
   }));
 }
 
@@ -51,14 +51,17 @@ export async function onRequestPost({ request, env }) {
   if (!env.EDIT_PASSWORD) return json({ error: "Missing EDIT_PASSWORD secret" }, 503);
   if (!await isEditorRequest(request, env)) return json({ error: "Unauthorized" }, 401);
   const body = await request.json().catch(() => null);
+  const linked = body?.linked ?? body?.alsoLinked;
   if (!DELETE_LISTS.some(([list]) => list === body?.list) || !Array.isArray(body?.selected) || !body.selected.length
-    || !body.selected.every(key => typeof key === "string") || typeof body.alsoLinked !== "boolean" || !Array.isArray(body.expected)) return json({ error: "Choose a list and select games to delete." }, 400);
+    || !body.selected.every(key => typeof key === "string") || !(typeof linked === "boolean" || Array.isArray(linked) && linked.every(key => typeof key === "string")) || !Array.isArray(body.expected)) return json({ error: "Choose a list and select games to delete." }, 400);
   const data = await readData(env);
   const items = await deletionCatalogue(data);
   const byKey = new Map(items.map(item => [item.key, item]));
   const selected = [...new Set(body.selected)];
   if (selected.some(key => byKey.get(key)?.list !== body.list)) return json({ error: "A selected game changed or left this list. Reload and review your selection." }, 409);
-  const targets = deletionTargets(items, selected, body.alsoLinked);
+  const targets = deletionTargets(items, selected, linked);
+  const validLinks = new Set(selected.flatMap(key => byKey.get(key).links));
+  if (Array.isArray(linked) && linked.some(key => !validLinks.has(key))) return json({ error: "A linked listing changed. Reload and review your selection." }, 409);
   if (body.expected.some(item => !item || typeof item.key !== "string" || typeof item.revision !== "string")) return json({ error: "Invalid confirmation." }, 400);
   const expected = new Map(body.expected.map(item => [item.key, item.revision]));
   if (expected.size !== targets.length || targets.some(item => expected.get(item.key) !== item.revision)) return json({ error: "A game or its links changed. Reload and review your selection before deleting." }, 409);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import os from "node:os";
+import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { onRequestGet, onRequestPost, deletionCatalogue } from "../functions/api/mass-delete-games.js";
@@ -9,6 +10,10 @@ import { deletionTargets } from "../mass-delete-model.js";
 import worker from "../worker.js";
 
 const root = path.resolve(fileURLToPath(new URL("../", import.meta.url)));
+const appSource = await readFile(path.join(root, "app.js"), "utf8");
+const settingsRows = vm.runInNewContext(appSource.slice(appSource.indexOf("function settingsCsvDataItem()"), appSource.indexOf("function settingsDevFeaturesItem(")) + "\nsettingsCsvDataItem()", {
+  escapeHtml: value => value, tt: value => value, downloadIcon: () => "", uploadIcon: () => "", plusIcon: () => "+",
+});
 function fixture() {
   return {
     gamelist: { games: [
@@ -117,6 +122,20 @@ assert.equal(allResult.data.deleted.length, 8);
 const remaining = await deletionCatalogue({ gamelist: values.get("gamelist-data"), shelf: values.get("shelf-data") });
 assert.equal(remaining.some(item => allPlan.expected.some(target => target.key === item.key)), false, "Deleted listings stay absent on reload");
 reset();
+const individual = await plan("shelf", ["shelf:s2"], ["gamelist:f"]);
+individual.linked = ["gamelist:f"];
+delete individual.alsoLinked;
+assert.equal(individual.expected.length, 2);
+assert.equal((await post(individual)).status, 200);
+assert.ok(values.get("gamelist-data").games.find(game => game.id === "f").deletedAt);
+assert.equal(values.get("gamelist-data").games.find(game => game.id === "f2").deletedAt, undefined, "Unchecked replay is kept");
+reset();
+const invalidLink = await plan("shelf", ["shelf:s2"], false);
+invalidLink.linked = ["gamelist:r"];
+delete invalidLink.alsoLinked;
+assert.equal((await post(invalidLink)).status, 409);
+assert.deepEqual(writes, []);
+reset();
 const unrelated = await plan("backlog", ["gamelist:b2"], true);
 assert.equal(unrelated.expected.length, 1, "Titles do not establish destructive links");
 const stale = await plan("backlog", ["gamelist:b"], true);
@@ -148,6 +167,11 @@ const mime = { ".css": "text/css", ".js": "text/javascript", ".html": "text/html
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
+    if (url.pathname === "/settings-data-preview.html") {
+      res.writeHead(200, { "Content-Type": "text/html" });
+      res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><main class="shell"><div class="settings-csv-data">${settingsRows}</div></main></body></html>`);
+      return;
+    }
     if (url.pathname === "/api/mass-delete-games") {
       let body = ""; for await (const chunk of req) body += chunk;
       const input = new Request(url, { method: req.method, headers: { ...req.headers, "x-edit-password": "test" }, ...(body ? { body } : {}) });
@@ -176,7 +200,8 @@ try {
     await page.waitForFunction(() => !document.documentElement.classList.contains("dev-tools-loading"));
     await page.getByText("Click a game to select it.", { exact: false }).waitFor();
     assert.equal(await page.locator("[data-select]").count(), 2);
-    assert.equal(await page.locator(".mass-delete-row").count(), await page.locator(".mass-delete-row .game-row-cover").count(), "Every listing has an image or fallback");
+    assert.equal(await page.locator("[data-select]").count(), await page.locator("[data-select] .game-row-cover").count(), "Primary listings have an image or fallback");
+    assert.equal(await page.locator("[data-linked] img").count(), 0, "Connections omit cover images");
     assert.equal(await page.locator('[data-select="gamelist:b"] .game-row-cover').getAttribute("src"), "/assets/branding/Icon.png");
     assert.equal(await page.locator(".game-row-description, .game-row-prices").count(), 0, "Compact rows omit description and prices");
     assert.equal((await page.locator("#games").textContent()).includes("Do not show description"), false);
@@ -185,13 +210,36 @@ try {
       return Math.abs(parseFloat(getComputedStyle(tabs, "::before").left) - tabs.querySelector(".active").offsetLeft) < 1;
     });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    assert.equal(await page.locator("#gameCount").textContent(), "2 games");
+    await page.selectOption("#platform", "PS2");
+    assert.equal(await page.locator("#gameCount").textContent(), "1 game");
+    assert.equal(await page.locator("[data-select]").getAttribute("data-select"), "gamelist:b2");
+    await page.selectOption("#platform", "all");
+    await page.selectOption("#order", "title-desc");
+    assert.equal(await page.locator("[data-select]").first().getAttribute("data-select"), "gamelist:b2");
+    await page.selectOption("#order", "title-asc");
+    assert.equal(await page.locator("#mediaToggle button").count(), 1, "The shared single cycling button is used");
+    await page.locator("#mediaToggle button").click();
+    assert.equal(await page.locator("#mediaToggle button").getAttribute("data-media"), "physical");
+    await page.locator("#mediaToggle button").click();
+    assert.equal(await page.locator("#gameCount").textContent(), "0 games");
+    await page.locator("#mediaToggle button").click();
+    await page.locator("#mediaToggle button").click();
+    assert.equal(await page.locator("#gameCount").textContent(), "2 games");
+    await page.locator("#mediaToggle button").click();
+    await page.locator("#mediaToggle button").click();
+    if (width >= 800) {
+      const positions = await page.evaluate(() => ["search", "selectAll", "clear"].map(id => document.getElementById(id).getBoundingClientRect().bottom));
+      assert.ok(Math.max(...positions) - Math.min(...positions) <= 1, "Search and actions align at their bottom edge");
+    }
     for (const [list, count] of [["shelf", 4], ["upcoming", 1], ["wanted", 1], ["finished", 2], ["backlog", 2]]) {
       await page.locator(`[data-list="${list}"]`).click();
       assert.equal(await page.locator("[data-select]").count(), count, list);
     }
     await page.locator('[data-select="gamelist:b"]').click();
-    assert.match(await page.locator("#selectionCount").textContent(), /1 listing/);
-    await page.locator("#alsoLinked").check();
+    assert.equal(await page.locator("#selectionCount").textContent(), "1 listing to delete.");
+    assert.match(await page.locator('[data-select="gamelist:b"] input').evaluate(node => getComputedStyle(node).backgroundImage), /checkbox-check\.svg/);
+    await page.locator('[data-include-linked="shelf:s1"]').check();
     assert.equal(await page.locator('[data-linked="shelf:s1"]').getAttribute("data-selected"), "true");
     assert.match(await page.locator("#selectionCount").textContent(), /2 listings/);
     await page.locator("#deleteSelected").click();
@@ -205,7 +253,6 @@ try {
     assert.ok(values.get("gamelist-data").games[0].deletedAt);
     assert.ok(values.get("shelf-data").overrides.s1.deletedAt);
     assert.equal(await page.locator("[data-select]").count(), 1);
-    await page.locator("#alsoLinked").uncheck();
     await page.locator("#selectAll").click();
     await page.locator("#deleteSelected").click();
     assert.equal(await page.locator("#confirmButton").isEnabled(), true, "A second deletion can be confirmed");
@@ -213,12 +260,25 @@ try {
     await page.locator('[data-list="shelf"]').click();
     await page.locator('[data-select="shelf:s2"]').click();
     assert.equal(await page.locator("[data-linked]").count(), 3, "Both finished replays and wishlist links are visible");
-    await page.locator("#alsoLinked").check();
-    assert.match(await page.locator("#selectionCount").textContent(), /3 listings/);
+    await page.locator('[data-include-linked="gamelist:f"]').check();
+    assert.equal(await page.locator('[data-include-linked="gamelist:f2"]').isChecked(), false);
+    assert.equal(await page.locator("#selectionCount").textContent(), "2 listings to delete.");
+    await page.locator('[data-include-linked="gamelist:f2"]').check();
+    assert.equal(await page.locator("#selectionCount").textContent(), "3 listings to delete.");
+    await page.locator("#mediaToggle button").click();
+    await page.locator("#mediaToggle button").click();
+    assert.equal(await page.locator("#gameCount").textContent(), "1 game");
+    await page.locator("#mediaToggle button").click();
     if (width === 1440) await page.screenshot({ path: path.join(os.tmpdir(), "gamelist-mass-delete.png"), fullPage: true, animations: "disabled" });
   }
   assert.deepEqual(errors, []);
-  const html = await readFile(path.join(root, "index.html"), "utf8");
-  assert.match(html, /data-settings-window="data"[^>]*>\s*<a[^>]*href="\/mass-delete-games.html"[^>]*>Mass delete games<\/a>\s*<div[^>]*id="settingsCsvData"/);
+  await page.goto(origin + "/settings-data-preview.html");
+  assert.equal(await page.locator(".settings-csv-row").first().locator(".settings-csv-label").textContent(), "Mass delete games");
+  const manage = page.getByRole("link", { name: "Manage", exact: true });
+  assert.equal(await manage.getAttribute("href"), "/mass-delete-games.html");
+  const geometry = await manage.evaluate(node => ({ right: node.getBoundingClientRect().right, rowRight: node.closest(".settings-csv-row").getBoundingClientRect().right, underline: getComputedStyle(node).textDecorationLine }));
+  assert.ok(Math.abs(geometry.right - geometry.rowRight) < 1);
+  assert.equal(geometry.underline, "none");
+  await page.screenshot({ path: path.join(os.tmpdir(), "gamelist-mass-delete-settings.png"), fullPage: true });
   console.log("Browser checks passed: Settings placement, all five lists, 390/800/1440px, linked marks, cancel/confirm, second deletion and actual saved records.");
 } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
