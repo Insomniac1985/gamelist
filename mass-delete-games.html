@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Mass delete games · Gamelist</title>
+  <style>html.dev-tools-loading body{visibility:hidden}</style>
+  <script>document.documentElement.classList.add("dev-tools-loading");</script>
+  <link rel="icon" href="/assets/branding/Icon.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/dev-tools.css">
+  <link rel="stylesheet" href="/mass-delete-games.css">
+  <script type="module" src="/dev-tools.js"></script>
+  <script type="module" src="/mass-delete-games.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Mass delete games</h1>
+    <p>Choose a list, select games, then review and confirm the listings to delete.</p>
+    <div class="actions"><a class="ghost-button" href="/">Back to Gamelist</a><button class="ghost-button" id="reload" type="button">Reload games</button></div>
+    <nav class="mobile-section-tabs mass-delete-tabs" id="listTabs" role="tablist" aria-label="Choose your list">
+      <button class="active" type="button" role="tab" aria-selected="true" aria-controls="gamesPanel" data-list="backlog"><span class="label">Backlog</span></button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="gamesPanel" data-list="shelf"><span class="label">Shelf</span></button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="gamesPanel" data-list="upcoming"><span class="label">Radar</span></button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="gamesPanel" data-list="wanted"><span class="label">Wishlist</span></button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="gamesPanel" data-list="finished"><span class="label">Finished</span></button>
+    </nav>
+    <div class="actions mass-delete-toolbar">
+      <label class="mass-delete-search"><span>Search games</span><input id="search" type="search" placeholder="Title or platform"></label>
+      <button class="ghost-button" id="selectAll" type="button" disabled>Select all shown</button>
+      <button class="ghost-button" id="clear" type="button" disabled>Clear selection</button>
+    </div>
+    <div class="actions mass-delete-filters">
+      <label><span>Platform</span><select id="platform"><option value="all">All platforms</option></select></label>
+      <div class="unified-media-toggle" id="mediaToggle" role="group" aria-label="Collection format"></div>
+      <label><span>Order</span><select id="order"><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="platform">Platform</option><option value="added-desc">Newest added</option><option value="added-asc">Oldest added</option><option value="custom">Custom order</option></select></label>
+    </div>
+    <div class="actions mass-delete-list-head"><div class="actions"><p id="selectionCount" role="status">0 listings to delete.</p><button class="danger-button" id="deleteSelected" type="button" disabled>Delete selected</button></div><p id="gameCount" role="status">0 games</p></div>
+    <p id="status" role="status">Loading games…</p>
+    <div id="gamesPanel" role="tabpanel" aria-label="Backlog"><div class="card-list list-view mass-delete-list" id="games"></div></div>
+    <dialog class="modal" id="confirmDelete" aria-labelledby="confirmTitle">
+      <article class="auth-modal glass">
+        <div class="modal-head"><h2 id="confirmTitle">Delete selected games?</h2></div>
+        <p id="confirmSummary"></p>
+        <ul id="confirmGames"></ul>
+        <p id="confirmStatus" role="status"></p>
+        <div class="modal-actions"><button class="ghost-button" id="cancelDelete" type="button">Cancel</button><button class="danger-button" id="confirmButton" type="button">Confirm delete</button></div>
+      </article>
+    </dialog>
+  </main>
+</body>
+</html>

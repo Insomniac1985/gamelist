@@ -4,10 +4,12 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import os from "node:os";
+import { onRequestGet as getMassDelete } from "../functions/api/mass-delete-games.js";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : "playwright");
 const root = path.resolve(fileURLToPath(new URL("../", import.meta.url)));
 const routes = ["gamelist-metadata", "gamelist-mass-add", "shelf-metadata", "shelf-price-audit", "shelf-import-digital", "shelf-covers", "shelf-mass-add", "secret-status"];
+const pages = [...routes.map(name => `/api/${name}`), "/dev-sounds.html", "/mass-delete-games.html"];
 const handlers = new Map(await Promise.all(routes.map(async name => [name, (await import(`../functions/api/${name}.js`)).onRequestGet])));
 let settings = {};
 const games = [{ id: "sample", title: "Sample game", platform: "PS3", section: "new" }];
@@ -20,6 +22,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     let response;
     if (url.pathname === "/api/sync") response = Response.json({ games, settings });
+    else if (url.pathname === "/api/mass-delete-games") response = await getMassDelete({ request: new Request(url, { headers: { "x-edit-password": "test" } }), env });
     else if (url.pathname === "/api/secret-status" && url.searchParams.get("format") === "json") response = Response.json({ PSN_NPSSO: true, working: { PSN: true, STEAM: false } });
     else if (handlers.has(url.pathname.slice(5))) response = await handlers.get(url.pathname.slice(5))({ request: new Request(url, { headers: { ...req.headers, "x-edit-password": "test" } }), env });
     if (response) {
@@ -42,12 +45,49 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.route("**/*", route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
+  // Hold initialization on a cold load to expose the otherwise brief raw-HTML frame.
+  const coldPage = await browser.newPage({ serviceWorkers: "block" });
+  settings = { customTheme: { accentFont: "antique" } };
+  for (const route of pages) {
+    let releaseModule;
+    const moduleGate = new Promise(resolve => { releaseModule = resolve; });
+    let moduleRequested;
+    const requested = new Promise(resolve => { moduleRequested = resolve; });
+    let releaseFonts;
+    const fontGate = new Promise(resolve => { releaseFonts = resolve; });
+    let fontRequested;
+    const fontRequest = new Promise(resolve => { fontRequested = resolve; });
+    await coldPage.route("**/assets/fonts/*", async request => {
+      fontRequested();
+      await fontGate;
+      await request.continue();
+    });
+    await coldPage.route("**/dev-tools.js", async request => {
+      moduleRequested();
+      await moduleGate;
+      await request.continue();
+    });
+    const navigation = coldPage.goto(origin + route);
+    await requested;
+    assert.equal(await coldPage.evaluate(() => getComputedStyle(document.body).visibility), "hidden", `${route} flashes before initialization`);
+    releaseModule();
+    await fontRequest;
+    await coldPage.waitForSelector("body.dev-tools .shell", { state: "attached" });
+    assert.equal(await coldPage.evaluate(() => getComputedStyle(document.body).visibility), "hidden", `${route} flashes before fonts load`);
+    releaseFonts();
+    await navigation;
+    await coldPage.waitForFunction(() => !document.documentElement.classList.contains("dev-tools-loading"));
+    assert.equal(await coldPage.evaluate(() => getComputedStyle(document.body).visibility), "visible", `${route} stays hidden`);
+    await coldPage.unroute("**/dev-tools.js");
+    await coldPage.unroute("**/assets/fonts/*");
+  }
+  await coldPage.close();
   for (const mode of ["dark", "light"]) {
     settings = { defaultOwner: "Tester", customTheme: { mode, mainColorReset: false, mainColor: "#2864dd", accentFont: "antique", gradient: true, gradientColor: "#79f2ce" } };
     await page.addInitScript(value => localStorage.setItem("gamelist:settings:v1", JSON.stringify(value)), settings);
     for (const width of [390, 800, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
-      for (const route of [...routes.map(name => `/api/${name}`), "/dev-sounds.html"]) {
+      for (const route of pages) {
         console.log(`Checking ${mode} ${width} ${route}`);
         const response = await page.goto(origin + route);
         assert.equal(response.status(), 200, route);
@@ -81,5 +121,5 @@ try {
   assert.deepEqual(errors, []);
   const unauthorized = await handlers.get("secret-status")({ request: new Request(origin + "/api/secret-status?format=json"), env });
   assert.equal(unauthorized.status, 401);
-  console.log("Passed: all nine tool pages at 390/800/1440px in dark/light custom themes; shared styles, no overflow, health JSON auth, sound rating and slider.");
+  console.log("Passed: all ten tool pages reveal after initialization on cold loads; 390/800/1440px in dark/light custom themes; no overflow, health JSON auth, sound rating and slider.");
 } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }

@@ -9,6 +9,8 @@ export function runnerStyle({ maxWidth = "980px", settings = {}, page = "gamelis
   const { theme, customTheme, defaultOwner, language } = settings;
   const config = JSON.stringify({ settings: { theme, customTheme, defaultOwner, language }, page, maxWidth }).replace(/</g, "\\u003c");
   return `<base href="/">
+    <style>html.dev-tools-loading body{visibility:hidden}</style>
+    <script>document.documentElement.classList.add("dev-tools-loading");</script>
     <link rel="icon" type="image/png" href="/assets/branding/Icon.png">
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/dev-tools.css">
