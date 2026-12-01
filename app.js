@@ -767,7 +767,8 @@ function logStatusLines(status, theme = "shabii", editorStatus = "NOT LOGGED IN"
   };
   const secretStatus = (value) => Boolean(value) ? "true" : "false";
   const psnApiStatus = accountApiStatus(status.working?.PSN, state.settings.psnUser, status.PSN_NPSSO);
-  const psnTokenStatus = !status.PSN_NPSSO ? "" : Number.isFinite(status.PSN_TOKEN_DAYS_LEFT) ? status.PSN_TOKEN_DAYS_LEFT === 0 ? "refresh needed today" : `refresh in ${status.PSN_TOKEN_DAYS_LEFT} ${status.PSN_TOKEN_DAYS_LEFT === 1 ? "day" : "days"}` : "refresh date unavailable";
+  const psnStatusDaysLeft = Number.isFinite(status.PSN_TOKEN_DAYS_LEFT) ? Math.max(0, status.PSN_TOKEN_DAYS_LEFT) : null;
+  const psnTokenStatus = !status.PSN_NPSSO ? "" : Number.isFinite(psnStatusDaysLeft) ? psnStatusDaysLeft === 0 ? "refresh needed today" : `refresh in ${psnStatusDaysLeft} ${psnStatusDaysLeft === 1 ? "day" : "days"}` : "refresh date unavailable";
   const statusLines = [
     ...(theme !== "shabii" ? [["UPDATE", apiStatus(status.UPDATE)]] : []),
     ["EDITOR", String(editorStatus || "not logged in").toLowerCase()],
@@ -1402,7 +1403,10 @@ function bindEvents() {
   el.settingsPsnConnect?.addEventListener("click", beginPsnConnection);
   el.settingsPsnTokenPage?.addEventListener("click", openPsnTokenPage);
   el.settingsPsnUser?.addEventListener("input", () => { el.settingsPsnConfirm.disabled = !el.settingsPsnUser.value.trim(); });
-  el.settingsPsnDisconnect?.addEventListener("click", disconnectPsnAccount);
+  el.settingsPsnDisconnect?.addEventListener("click", () => {
+    if (psnConnectionNeedsReconnect()) beginPsnConnection();
+    else disconnectPsnAccount();
+  });
   el.settingsPsnNpsso?.addEventListener("paste", () => window.setTimeout(showPsnAccountIdEntry, 0));
   el.settingsPsnConfirm?.addEventListener("click", finishPsnConnection);
   [el.settingsPsnNpsso, el.settingsSteamApiKey, el.settingsXboxApiKey, el.settingsIgdbClientId, el.settingsIgdbClientSecret].forEach((input) => {
@@ -2407,7 +2411,7 @@ async function refreshPsnConnectionStatus() {
     const response = await fetch("/api/psn-account?action=status", { cache: "no-store" });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Could not check PlayStation connection.");
-    psnTokenDaysLeft = Number.isFinite(data.tokenDaysLeft) ? data.tokenDaysLeft : null;
+    psnTokenDaysLeft = Number.isFinite(data.tokenDaysLeft) ? Math.max(0, data.tokenDaysLeft) : null;
     setPsnConnectionState(Boolean(data.connected));
   } catch (error) {
     el.settingsPsnStatus.textContent = error.message;
@@ -2415,7 +2419,12 @@ async function refreshPsnConnectionStatus() {
   }
 }
 
+function psnConnectionNeedsReconnect() {
+  return Number.isFinite(psnTokenDaysLeft) && psnTokenDaysLeft < 10;
+}
+
 function setPsnConnectionState(connected) {
+  if (Number.isFinite(psnTokenDaysLeft)) psnTokenDaysLeft = Math.max(0, psnTokenDaysLeft);
   const accountId = String(state.settings.psnUser || "").trim();
   const daysLeft = Number.isFinite(psnTokenDaysLeft)
     ? ` · ${psnTokenDaysLeft === 0 ? "refresh needed today" : `${psnTokenDaysLeft} ${psnTokenDaysLeft === 1 ? "day" : "days"} until refresh is needed`}`
@@ -2425,6 +2434,7 @@ function setPsnConnectionState(connected) {
   el.settingsPsnConnect.hidden = connected;
   el.settingsPsnTokenPage.hidden = true;
   el.settingsPsnDisconnect.hidden = !connected;
+  el.settingsPsnDisconnect.textContent = tt(psnConnectionNeedsReconnect() ? "Reconnect" : "Disconnect");
   el.settingsPsnIntro.hidden = connected;
   el.settingsPsnCallback.hidden = connected;
   el.settingsPsnPasteInfo.hidden = true;
@@ -2437,6 +2447,9 @@ function setPsnConnectionState(connected) {
 }
 
 function beginPsnConnection() {
+  el.settingsPsnDisconnect.hidden = true;
+  el.settingsPsnStatus.hidden = true;
+  el.settingsPsnIntro.hidden = false;
   window.open("https://www.playstation.com/", "_blank", "noopener");
   el.settingsPsnConnect.hidden = true;
   el.settingsPsnCallback.hidden = false;
@@ -2500,7 +2513,7 @@ async function finishPsnConnection() {
     if (!response.ok) throw new Error(data.error || "Could not connect PlayStation.");
     el.settingsPsnNpsso.value = "";
     state.settings.psnUser = onlineId;
-    psnTokenDaysLeft = Number.isFinite(data.tokenDaysLeft) ? data.tokenDaysLeft : null;
+    psnTokenDaysLeft = Number.isFinite(data.tokenDaysLeft) ? Math.max(0, data.tokenDaysLeft) : null;
     persistLocalSettings();
     await persistCloud();
     setPsnConnectionState(true);
@@ -4145,7 +4158,7 @@ function renderGameOfTheYearPicker(games, picks) {
     return `
     <section class="goty-picker-field" data-goty-category="${escapeHtml(key)}">
       <div class="goty-picker-head">
-        <span class="goty-picker-category">${escapeHtml(labelText)}</span>
+        <span class="goty-picker-category">${escapeHtml(labelText)}${gameOfTheYearCategoryOptional(key) ? ` <small class="goty-picker-optional">(${escapeHtml(tt("Optional"))})</small>` : ""}</span>
         <strong>${selectedGame ? escapeHtml(selectedGame.title) : ""}</strong>
         <div class="goty-picker-navs">
           <button class="icon-button playing-slider-button goty-choice-nav" type="button" data-goty-scroll="-1" title="${escapeHtml(tt("Previous games"))}" aria-label="${escapeHtml(tt("Previous games"))}">${gotyPickerArrowIcon("left")}</button>
@@ -4240,7 +4253,7 @@ async function saveGameOfTheYearFromForm(event) {
   const candidates = gameOfTheYearCandidateGames(year);
   const categories = gameOfTheYearCategoriesForYear(year, candidates);
   if (!gameOfTheYearCategoriesValid(picks, categories, candidates)) {
-    showToast(tt("Choose a game for every category."), "error");
+    showToast(tt("Choose a game for every required category."), "error");
     return;
   }
   state.settings = normalizeSettings({

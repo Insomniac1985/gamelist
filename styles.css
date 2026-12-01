@@ -2065,6 +2065,14 @@ html.theme-gradient .goty-section .column-head h2 .trophy-icon {
   text-transform: uppercase;
 }
 
+.goty-picker-optional {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  white-space: nowrap;
+}
+
 .goty-picker-head strong {
   min-width: 0;
   color: var(--text);
