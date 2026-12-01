@@ -17,8 +17,10 @@
 .dev-tools .mass-delete-link-check { padding: 0; min-height: 0; background: transparent; border: 0; border-radius: 0; flex: 0 0 auto; }
 .dev-tools .mass-delete-linked .mass-delete-row { flex-wrap: wrap; }
 .dev-tools .mass-delete-row .mass-delete-fallback { object-fit: contain; }
-.dev-tools .mass-delete-copy { min-width: 0; flex: 1; }
+.dev-tools .mass-delete-copy { min-width: 0; flex: 1; margin-bottom: 0; color: var(--text); font-size: 14px; font-weight: 780; text-transform: none; }
 .dev-tools .mass-delete-copy :is(strong, small) { display: block; overflow-wrap: anywhere; }
+.dev-tools .mass-delete-copy strong { font-size: 14px; line-height: 1.3; }
+.dev-tools .mass-delete-copy small { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .dev-tools #confirmDelete { max-width: min(680px, calc(100vw - 24px)); }
 .dev-tools #confirmGames { max-height: 45vh; overflow: auto; padding-left: 22px; }
 @media (max-width: 689px) {

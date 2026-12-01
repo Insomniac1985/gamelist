@@ -202,6 +202,19 @@ try {
     assert.equal(await page.locator("[data-select]").count(), 2);
     assert.equal(await page.locator("[data-select]").count(), await page.locator("[data-select] .game-row-cover").count(), "Primary listings have an image or fallback");
     assert.equal(await page.locator("[data-linked] img").count(), 0, "Connections omit cover images");
+    const typography = await page.evaluate(() => {
+      const read = node => {
+        const style = getComputedStyle(node);
+        return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight, style.color, style.textTransform];
+      };
+      return ["strong", "small"].map(tag => ({
+        primary: read(document.querySelector(`[data-select="gamelist:b"] .mass-delete-copy ${tag}`)),
+        linked: read(document.querySelector(`[data-linked="shelf:s1"] .mass-delete-copy ${tag}`)),
+      }));
+    });
+    for (const text of typography) assert.deepEqual(text.primary, text.linked, "Primary and linked typography matches");
+    assert.equal(typography[0].primary[1], "14px");
+    assert.equal(typography[1].primary[1], "12px");
     assert.equal(await page.locator('[data-select="gamelist:b"] .game-row-cover').getAttribute("src"), "/assets/branding/Icon.png");
     assert.equal(await page.locator(".game-row-description, .game-row-prices").count(), 0, "Compact rows omit description and prices");
     assert.equal((await page.locator("#games").textContent()).includes("Do not show description"), false);
