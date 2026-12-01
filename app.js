@@ -5602,7 +5602,7 @@ function gameOfTheYearExportTitleLineHeight(theme) {
 
 function gameOfTheYearExportTitleSize(theme) {
   if (theme.accentFont === "pokemon") return 66;
-  if (theme.accentFont === "mata") return 40;
+  if (theme.accentFont === "mata") return 30;
   return 53;
 }
 
@@ -5614,7 +5614,7 @@ function gameOfTheYearExportTitleTop(theme) {
 function gameOfTheYearExportCategoryTitleSize(theme) {
   if (theme.accentFont === "pokemon") return 26;
   if (theme.accentFont === "michroma") return 18;
-  if (theme.accentFont === "mata") return 18;
+  if (theme.accentFont === "mata") return 14;
   return 22;
 }
 
