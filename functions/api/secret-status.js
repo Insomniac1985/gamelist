@@ -4,10 +4,16 @@ import { getXboxApiKey } from "./xbox-account.js";
 import { getPriceChartingToken } from "./pricecharting-account.js";
 import { igdbCredentials, verifyIgdbCredentials } from "./igdb-account.js";
 import { isEditorRequest } from "./editor-auth.js";
+import { runnerStyle, runnerThemeSettings } from "./runner-style.js";
 
 const HEALTH_CACHE_SECONDS = 45 * 60;
 
 export async function onRequestGet({ request, env = {} }) {
+  if (request.headers.get("Accept")?.includes("text/html") && new URL(request.url).searchParams.get("format") !== "json") {
+    return new Response(healthHtml(await runnerThemeSettings(env)), {
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
   if (!await isEditorRequest(request, env)) return json({ error: "Unauthorized" }, 401);
   const isSet = (value) => Boolean(String(value || "").trim());
   const health = await integrationHealth(env, request);
@@ -28,6 +34,58 @@ export async function onRequestGet({ request, env = {} }) {
     SITE_URL: siteUrl(request),
     working,
   });
+}
+
+function healthHtml(settings) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Integration health · Gamelist</title>${runnerStyle({ settings })}</head>
+    <body><main><h1>Integration health</h1><p>Check configured accounts and service availability.</p>
+    <div class="actions"><a href="/">Back to Gamelist</a><button class="primary" id="refresh">Refresh checks</button></div>
+    <p id="status" role="status">Loading integration health…</p>
+    <section id="checks" aria-label="Integration checks"></section></main>
+    <script>
+      const refresh = document.querySelector('#refresh');
+      const status = document.querySelector('#status');
+      async function load() {
+        refresh.disabled = true;
+        status.textContent = 'Loading integration health…';
+        try {
+          const response = await fetch('/api/secret-status?format=json', {
+            cache: 'no-store', headers: { 'x-edit-password': sessionStorage.getItem('gamelist-editor:password') || '' }
+          });
+          const data = await response.json();
+          if (!response.ok || data.error) throw new Error(data.error || 'Could not load integration health.');
+          const checks = document.querySelector('#checks');
+          checks.replaceChildren();
+          for (const [label, value] of Object.entries(data)) {
+            if (label === 'working') continue;
+            const row = document.createElement('div');
+            row.className = 'health-row';
+            const name = document.createElement('strong');
+            name.textContent = label.replaceAll('_', ' ');
+            const result = document.createElement('span');
+            result.textContent = typeof value === 'boolean' ? (value ? 'Configured' : 'Not configured') : String(value ?? 'Unavailable');
+            row.append(name, result);
+            checks.append(row);
+          }
+          for (const [label, value] of Object.entries(data.working || {})) {
+            const row = document.createElement('div');
+            row.className = 'health-row';
+            const name = document.createElement('strong');
+            name.textContent = label.replaceAll('_', ' ');
+            const result = document.createElement('span');
+            result.textContent = label.endsWith('BLOCKED') ? (value ? 'Blocked' : 'Not blocked') : (value ? 'Working' : 'Unavailable');
+            row.append(name, result);
+            checks.append(row);
+          }
+          status.textContent = 'Checks loaded. Service results are cached for up to 45 minutes.';
+        } catch (error) { status.textContent = error.message; }
+        finally { refresh.disabled = false; }
+      }
+      refresh.addEventListener('click', load);
+      load();
+    </script></body></html>`;
 }
 
 function siteUrl(request) {
@@ -171,8 +229,9 @@ async function safeFetch(url, options = {}) {
   }
 }
 
-function json(data) {
+function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
+    status,
     headers: {
       "Cache-Control": "no-store",
       "Content-Type": "application/json",
