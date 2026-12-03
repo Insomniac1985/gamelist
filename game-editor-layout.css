@@ -143,6 +143,8 @@
 }
 
 /* Keep the Rating heading above the bordered group of rating fields. */
+.rating-section[hidden] { display: none !important; }
+
 :is(.game-rating-grid, .finish-rating-grid) {
   min-width: 0;
   padding: 10px;
