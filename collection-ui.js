@@ -549,6 +549,7 @@ function bindEvents() {
     syncShelfGamelistStoreIcons();
     syncShelfGamelistSectionButtons();
     syncShelfGamelistPreorderRequirement();
+    if (el.gamelistPreorderCheck.checked) el.gamelistPreorderStore.focus({ preventScroll: true });
   });
   el.gamelistPreorderStore.addEventListener("input", syncShelfGamelistPreorderRequirement);
   el.gamelistPreorderStore.addEventListener("input", syncShelfGamelistStoreIcons);

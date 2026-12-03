@@ -1496,6 +1496,7 @@ function bindEvents() {
     else el.fields.preorderStore.value = "";
     syncNewGameUpcomingSection();
     syncDialogPriceVisibility();
+    if (el.preorderCheck.checked) el.fields.preorderStore.focus({ preventScroll: true });
   });
   el.fields.section.addEventListener("change", () => {
     if (el.fields.section.value === "wanted" && (el.preorderCheck?.checked || el.fields.preorderStore.value.trim())) {
@@ -12243,10 +12244,13 @@ function syncGameAddTargetPicker() {
   picker.hidden = isNewGame && state.addDestination !== "gamelist";
   controls.hidden = picker.hidden;
   if (isNewGame) {
-    el.form.insertBefore(controls, el.gameAddDestinationPicker.nextSibling);
+    if (controls.parentElement !== el.form || el.gameAddDestinationPicker.nextElementSibling !== controls) {
+      el.form.insertBefore(controls, el.gameAddDestinationPicker.nextSibling);
+    }
   } else {
     const grid = collectingSection.querySelector(".collection-form-grid");
-    grid.insertBefore(controls, grid.querySelector(".owners-field"));
+    const owners = grid.querySelector(".owners-field");
+    if (controls.parentElement !== grid || controls.nextElementSibling !== owners) grid.insertBefore(controls, owners);
   }
   syncGamePreorderStreamLayout();
   syncGameListSlider(picker, el.fields.section.value);

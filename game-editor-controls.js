@@ -39,9 +39,12 @@ export function syncGameListControls({
   }
   const streamField = streamInput.closest(".stream-check");
   if (editing && playingGrid) {
-    playingGrid.insertBefore(streamField, playingGrid.querySelector(".playing-replay-field"));
+    const replayField = playingGrid.querySelector(".playing-replay-field");
+    if (streamField.parentElement !== playingGrid || streamField.nextElementSibling !== replayField) {
+      playingGrid.insertBefore(streamField, replayField);
+    }
   } else {
-    streamRow.append(streamField);
+    if (streamField.parentElement !== streamRow) streamRow.append(streamField);
   }
   const showPreorder = active && !isBacklog;
   const showStream = active && !editing && hasTwitchAccount;
