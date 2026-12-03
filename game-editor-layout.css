@@ -208,6 +208,10 @@
 }
 
 @media (max-width: 689px) {
+  :is(#gamePreorderStreamRow, #shelfGamelistPreorderStreamRow) :is(.preorder-store-field, .shelf-gamelist-preorder-field) input {
+    font-size: 16px;
+  }
+
   #gameDialog .unified-game-editor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #gameDialog .unified-game-editor-grid > * { grid-column: 1 / -1; }
   #gameDialog .unified-game-editor-grid > :is(.dlc-check, .emulator-check, .multiplayer-check, .coop-check) { grid-column: span 1 !important; }
