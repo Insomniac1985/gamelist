@@ -73,6 +73,23 @@ body.collection-selected .board > .column {
   }
 }
 @media (max-width: 689px) {
+  .mobile-section-tabs-anchor {
+    min-width: 0;
+    margin: 12px 0 6px;
+    scroll-margin-top: max(10px, env(safe-area-inset-top));
+  }
+  .mobile-section-tabs-anchor > .mobile-section-tabs {
+    position: relative;
+    margin: 0;
+    top: 0;
+  }
+  .mobile-section-tabs-anchor > .mobile-section-tabs.is-mobile-pinned {
+    position: fixed;
+    top: calc(max(10px, env(safe-area-inset-top)) + var(--mobile-nav-viewport-offset, 0px));
+    left: var(--mobile-nav-left);
+    width: var(--mobile-nav-width);
+    box-sizing: border-box;
+  }
   .mobile-section-tabs {
     position: -webkit-sticky;
     position: sticky;
@@ -99,6 +116,11 @@ body.collection-selected .board > .column {
     width: 100%;
   }
 }
+
+@media (min-width: 690px) {
+  .mobile-section-tabs-anchor { display: contents; }
+}
+.mobile-section-tabs-anchor[hidden] { display: none !important; }
 
 /* One persistent toolbar serves every list. */
 .highlights-section {

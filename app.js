@@ -685,7 +685,7 @@ function createLoginAnimation() {
   const refresh = () => {
     if (!started || !enabled || reducedMotion.matches) return;
     const components = [...document.querySelectorAll(
-      ".topbar, main.shell > :not(.board):not(.playing-section), .playing-current > .column-head, .playing-list > *, .playing-finished > .achievement-subtitle, .playing-finished-list > *, .board > .column, .board > #collectionLibrary, .board > .unified-new-head, .site-footer, .mobile-action-dock, .floating-edit-actions, .floating-search-button, .scroll-top-button"
+      ".topbar, main.shell > :not(.board):not(.playing-section):not(.mobile-section-tabs-anchor), .playing-current > .column-head, .playing-list > *, .playing-finished > .achievement-subtitle, .playing-finished-list > *, .board > .column, .board > #collectionLibrary, .board > .unified-new-head, .site-footer, .mobile-action-dock, .floating-edit-actions, .floating-search-button, .scroll-top-button"
     )].filter(element => !animated.has(element) && !element.hidden && element.getBoundingClientRect().height > 0);
     components.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
     components.forEach((element, index) => {
@@ -1024,6 +1024,7 @@ async function clearSiteCachesAndReload() {
 
 function bindEvents() {
   initMobileBrandOverlay();
+  initMobileSectionNavigation();
   bindModalTouchGuard();
   syncStyledSelect(el.detailTrophySort);
   const toolbar = document.querySelector(".toolbar");
@@ -2136,6 +2137,7 @@ function applyPageOrder() {
   el.highlightsSection.style.order = String(orderMap.get("highlights") || 3);
   document.querySelector(".toolbar").style.order = String(orderMap.get("search") || 4);
   document.querySelector(".mobile-section-tabs").style.order = String(orderMap.get("gamelist") || 5);
+  document.querySelector(".mobile-section-tabs-anchor")?.style.setProperty("order", String(orderMap.get("gamelist") || 5));
   el.board.style.order = String(orderMap.get("gamelist") || 5);
   document.querySelector("#completed").style.order = String(orderMap.get("finished") || 6);
   el.playingCurrent.hidden = hidden.has("playing") || !hasPlayingGames;
@@ -2144,6 +2146,8 @@ function applyPageOrder() {
   el.highlightsSection.hidden = hidden.has("highlights");
   document.querySelector(".toolbar").hidden = hidden.has("search");
   document.querySelector(".mobile-section-tabs").hidden = hidden.has("gamelist");
+  const tabsAnchor = document.querySelector(".mobile-section-tabs-anchor");
+  if (tabsAnchor) tabsAnchor.hidden = hidden.has("gamelist");
   el.board.hidden = hidden.has("gamelist");
   document.querySelector("#completed").hidden = hidden.has("finished");
   el.playingFinished.hidden = hidden.has("latestFinished") || !hasFinishedGames;
@@ -7178,6 +7182,48 @@ function restoreMobileLibraryScrollAnchor(anchor) {
   const delta = el.board.getBoundingClientRect().top - anchor.top;
   // Keep the list at its previous screen position as the filter rows grow or shrink.
   if (Math.abs(delta) > 1) window.scrollBy({ top: delta, left: 0, behavior: "instant" });
+}
+
+function initMobileSectionNavigation() {
+  const tabs = document.querySelector(".mobile-section-tabs");
+  if (!tabs) return;
+  const anchor = document.createElement("div");
+  anchor.className = "mobile-section-tabs-anchor";
+  tabs.before(anchor);
+  anchor.append(tabs);
+  let scheduled = false;
+  const update = () => {
+    scheduled = false;
+    if (!window.matchMedia("(max-width: 689px)").matches || tabs.hidden) {
+      tabs.classList.remove("is-mobile-pinned");
+      anchor.style.removeProperty("height");
+      return;
+    }
+    const bounds = anchor.getBoundingClientRect();
+    const viewportOffset = window.visualViewport?.offsetTop || 0;
+    const top = (Number.parseFloat(getComputedStyle(anchor).scrollMarginTop) || 10) + viewportOffset;
+    const pinned = bounds.top <= top;
+    // Keep a place in the grid so GOTY and other sections cannot collapse the
+    // navigation's original row when it becomes fixed to the viewport.
+    anchor.style.height = `${tabs.getBoundingClientRect().height}px`;
+    tabs.style.setProperty("--mobile-nav-left", `${bounds.left}px`);
+    tabs.style.setProperty("--mobile-nav-width", `${bounds.width}px`);
+    tabs.style.setProperty("--mobile-nav-viewport-offset", `${viewportOffset}px`);
+    tabs.classList.toggle("is-mobile-pinned", pinned);
+    syncSectionTabsVisibility();
+  };
+  const schedule = () => {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(update);
+  };
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule, { passive: true });
+  window.visualViewport?.addEventListener("resize", schedule, { passive: true });
+  window.visualViewport?.addEventListener("scroll", schedule, { passive: true });
+  new ResizeObserver(schedule).observe(document.querySelector(".shell"));
+  new ResizeObserver(schedule).observe(tabs);
+  schedule();
 }
 
 function syncSectionTabsVisibility() {
@@ -12275,6 +12321,8 @@ function syncGameDialogSaveButtons() {
 
 function syncGamePreorderStreamLayout() {
   const editing = Boolean(state.editingId);
+  const ratingSection = el.playingRatingGrid?.closest(".rating-section");
+  if (ratingSection) ratingSection.hidden = ["wanted", "upcoming"].includes(el.fields.section.value);
   const { isBacklog } = syncGameListControls({
     active: editing || state.addDestination !== "shelf",
     section: el.fields.section.value,

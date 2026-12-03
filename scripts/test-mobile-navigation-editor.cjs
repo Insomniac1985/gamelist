@@ -29,7 +29,9 @@ const server = http.createServer(async (req, res) => {
    await page.route('**/version.json',r=>r.fulfill({json:{version:'test',notificationVersion:0}}));
    await page.route('**/api/**',r=>{
     const url=new URL(r.request().url());
-    const data=url.pathname==='/api/sync'?{games:Array.from({length:35},(_,i)=>({id:'m'+i,title:'Mobile game '+i,platform:'Switch',section:'upcoming'})),settings:{disableLoginAnimation:true,language:'en'}}:url.pathname==='/api/auth'?{ok:true}:{games:[],results:[]};
+    const finished={id:'goty',title:'GOTY game',platform:'Switch',section:'backlog',completedAt:'2026-06-01',releaseDate:'2026-01-01',tags:['Indie']};
+    const picks=Object.fromEntries(['fun','singleplayer','indie','soundtrack','surprise','disappointment'].map(key=>[key,'goty']));
+    const data=url.pathname==='/api/sync'?{games:[...Array.from({length:35},(_,i)=>({id:'m'+i,title:'Mobile game '+i,platform:'Switch',section:'upcoming',ratings:{gameplay:4}})),finished],settings:{disableLoginAnimation:true,language:'en',gotyAlwaysShow:true,gameOfTheYear:{'2026':{picks}}}}:url.pathname==='/api/auth'?{ok:true}:{games:[],results:[]};
     return r.fulfill({json:data});
    });
    await page.goto(origin+'/?list=upcoming',{waitUntil:'domcontentloaded'});
@@ -37,20 +39,34 @@ const server = http.createServer(async (req, res) => {
    if(await page.locator('#updatesDialog[open]').count()) await page.locator('#updatesCloseButton').click();
    await page.locator('#upcoming [data-id]').first().waitFor({state:'attached'});
    await page.locator('button[data-mobile-section="upcoming"]').click();
+   assert.equal(await page.locator('#gotySection').isVisible(),true,'Exercise the real GOTY section above navigation');
    if(width<690) {
     await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
     const start=(await page.locator('.mobile-section-tabs').boundingBox()).y;
     for (const top of [start+400,start+900,start+300,start+100]) {
      await page.evaluate(top=>scrollTo({top,behavior:'instant'}),top);
-     await page.waitForTimeout(100);
+     await page.waitForFunction(()=>getComputedStyle(document.querySelector('.mobile-section-tabs')).position==='fixed');
+     await page.waitForTimeout(500);
      const bounds=await page.locator('.mobile-section-tabs').boundingBox();
      assert.ok(Math.abs(bounds.y-10)<1,`Tabs stay pinned scrolling both ways at ${width}: ${bounds.y}`);
      assert.equal(await page.locator('.mobile-section-tabs').evaluate(e=>e.inert),false);
+     assert.equal(await page.locator('.mobile-section-tabs').evaluate(e=>getComputedStyle(e).position),'fixed','Mobile tabs use viewport positioning');
     }
+    await page.locator('#gotySection').evaluate(e=>{e.hidden=true;});
+    await page.waitForTimeout(100);
+    assert.ok(Math.abs((await page.locator('.mobile-section-tabs').boundingBox()).y-10)<1,'Tabs remain pinned when GOTY layout changes');
    }
    await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
    await page.locator('#upcoming [data-id]').first().click();
    await page.locator('#detailEditButton').click();
+   const ratings=page.locator('#playingRatingGrid').locator('..');
+   assert.equal(await ratings.isVisible(),false,'Radar ratings are hidden');
+   await page.locator('[data-game-target="wanted"]').click();
+   assert.equal(await ratings.isVisible(),false,'Wishlist ratings are hidden');
+   await page.locator('[data-game-target="backlog"]').click();
+   assert.equal(await ratings.isVisible(),true,'Backlog ratings are available');
+   assert.equal(await page.locator('#editRating-gameplay-4').isChecked(),true,'Hiding ratings preserves saved values');
+   await page.locator('[data-game-target="upcoming"]').click();
    const check=page.locator('#gamePreorderCheck');
    const input=page.locator('#preorderStoreInput');
    await check.check();
@@ -69,6 +85,6 @@ const server = http.createServer(async (req, res) => {
    assert.deepEqual(errors,[]);
    await page.close();
   }
-  console.log('Navigation stays pinned in both scroll directions; preorder store focus, typing and toggling pass at 320, 390, 689 and 1024px.');
+  console.log('GOTY navigation positioning, Radar/Wishlist rating visibility and preserved scores, and preorder typing pass at 320, 390, 689 and 1024px.');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();});
