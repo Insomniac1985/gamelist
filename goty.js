@@ -1,69 +1,121 @@
-import { applySiteTheme } from "./theme-system.js";
+import { applySiteTheme, normalizeThemeSettings } from "./theme-system.js";
 import { AWARD_NOMINEES, GOTY_CATEGORIES } from "./goty-data.js";
+import { publicGotyPoster, waitForPublicPoster, downloadPublicPoster } from "./goty-poster.js";
+import { gotyYearForDate, gotyThemeForYear, normalizeGotyYearThemes } from "./goty-theme.js";
 
 const $ = selector => document.querySelector(selector);
 const STORAGE_KEY = "gamelist:public-goty:v1";
-const currentYear = new Date().getFullYear();
 const readStored = key => { try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; } };
 const saved = readStored(STORAGE_KEY) || {};
-const site = readStored("gamelist:settings:v1") || {};
-const validColor = color => /^#[0-9a-f]{6}$/i.test(color || "");
-const validYear = year => Number.isInteger(Number(year)) && Number(year) >= 2014 && Number(year) <= currentYear;
-let year = validYear(saved.year) ? String(saved.year) : String(currentYear);
-let color = validColor(saved.color) ? saved.color : validColor(site.customTheme?.mainColor) && site.customTheme.mainColorReset === false ? site.customTheme.mainColor : "#ff0039";
-let mode = (saved.mode || site.customTheme?.mode) === "light" ? "light" : "dark";
+let site = readStored("gamelist:settings:v1") || {};
+const year = gotyYearForDate();
+let themeStyle = saved.imageThemeVersion === 2 && saved.themeYear === year && saved.themeStyle === "default" ? "default" : year;
+const imageSettings = () => ({ ...site, theme: themeStyle === year ? "custom" : site.theme, customTheme: themeStyle === year ? gotyThemeForYear({ ...site, gotyForceDefaultTheme: false }, year) : normalizeThemeSettings(site) });
 const years = saved.years && typeof saved.years === "object" && !Array.isArray(saved.years) ? saved.years : {};
 let activeCategory = "";
 let searchTimer;
 let searchController;
 let searchGeneration = 0;
-let paintGeneration = 0;
-let painting = Promise.resolve();
-const coverPromises = new Map();
-const canvas = $("#poster");
-const ctx = canvas.getContext("2d");
+let downloading = false;
 const html = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
 const picks = () => years[year] && typeof years[year] === "object" ? years[year] : (years[year] = {});
 const selected = () => GOTY_CATEGORIES.filter(([key]) => picks()[key]?.title);
 const coverUrl = game => {
   try {
-    const url = new URL(game.cover);
-    return url.protocol === "https:" && url.hostname === "images.igdb.com" && url.pathname.startsWith("/igdb/image/upload/") ? "/api/cover?src=" + encodeURIComponent(url.href) : "";
+    if (/^data:image\//i.test(game.cover || "")) return game.cover;
+    const url = new URL(game.cover, location.origin);
+    if (url.origin === location.origin && url.pathname.startsWith("/assets/")) return url.href;
+    const allowed = url.protocol === "https:" && ((url.hostname === "images.igdb.com" && url.pathname.startsWith("/igdb/image/upload/")) || (url.hostname === "howlongtobeat.com" && url.pathname.startsWith("/games/")));
+    return allowed ? "/api/cover?src=" + encodeURIComponent(url.href) : "";
   } catch { return ""; }
 };
 
-for (let item = currentYear; item >= 2014; item--) $("#year").add(new Option(String(item), String(item)));
-$("#year").value = year;
-$("#color").value = color;
-$("#mode").value = mode;
+syncThemeOptions();
 
 function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ year, color, mode, years })); }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ year, themeStyle, themeYear: year, imageThemeVersion: 2, years })); }
   catch { $("#status").textContent = "Device storage is unavailable. You can still download your image."; }
 }
 
+function syncThemeOptions() {
+  const annual = normalizeGotyYearThemes(site.gotyYearThemes).find(row => row.year === year);
+  if (!annual || themeStyle !== year) themeStyle = "default";
+  const choices = [{ value: "default", label: "Default" }, ...(annual ? [{ value: year, label: `GameAwards ${year}` }] : [])];
+  $("#themeValue").textContent = choices.find(choice => choice.value === themeStyle).label;
+  $("#themeMenu").innerHTML = choices.map(choice => `<button type="button" class="platform-logo-option ${choice.value === themeStyle ? "is-selected" : ""}" role="option" tabindex="-1" data-theme="${choice.value}" aria-selected="${choice.value === themeStyle}"><span class="platform-logo-choice platform-generic"><span class="platform-logo-choice-label">${html(choice.label)}</span></span></button>`).join("");
+}
+
+function closeThemeMenu() {
+  $("#themeControl").classList.remove("is-open");
+  $("#themeTrigger").setAttribute("aria-expanded", "false");
+}
+
+$("#themeTrigger").addEventListener("click", () => {
+  const open = $("#themeControl").classList.toggle("is-open");
+  $("#themeTrigger").setAttribute("aria-expanded", String(open));
+});
+$("#themeMenu").addEventListener("click", event => {
+  const option = event.target.closest("[data-theme]");
+  if (!option) return;
+  themeStyle = option.dataset.theme;
+  closeThemeMenu(); syncThemeOptions(); save();
+  $("#themeTrigger").focus();
+});
+document.addEventListener("pointerdown", event => { if (!$("#themeControl").contains(event.target)) closeThemeMenu(); });
+$("#themeControl").addEventListener("focusout", event => { if (!$("#themeControl").contains(event.relatedTarget)) closeThemeMenu(); });
+$("#themeControl").addEventListener("keydown", event => {
+  const options = [...$("#themeMenu").querySelectorAll("[role=option]")];
+  if (event.key === "Escape") { event.preventDefault(); closeThemeMenu(); $("#themeTrigger").focus(); return; }
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  $("#themeControl").classList.add("is-open"); $("#themeTrigger").setAttribute("aria-expanded", "true");
+  let index = options.indexOf(document.activeElement);
+  if (event.key === "Home") index = 0;
+  else if (event.key === "End") index = options.length - 1;
+  else if (index < 0) index = event.key === "ArrowDown" ? 0 : options.length - 1;
+  else index = (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+  options[index]?.focus();
+});
+
 function applyTheme() {
-  applySiteTheme({ defaultOwner: "My", customTheme: { mainColor: color, mainColorReset: false, mode } });
-  $(".brand span").textContent = "Gamelist";
+  applySiteTheme(site);
+  if (!site.defaultOwner) $(".brand span").textContent = "Gamelist";
   document.title = `My Games of the Year ${year} · Gamelist`;
-  document.documentElement.style.setProperty("--landing-color", color);
-  for (const button of document.querySelectorAll("[data-color]")) button.setAttribute("aria-pressed", String(button.dataset.color === color));
 }
 
 function render() {
   $("#headingYear").textContent = year;
-  document.title = `My Games of the Year ${year} · Gamelist`;
   $("#pickCount").textContent = `${selected().length} / 7`;
-  $("#picks").innerHTML = GOTY_CATEGORIES.map(([key, label]) => {
+  $("#picks").innerHTML = GOTY_CATEGORIES.map(([key, label], index) => {
     const game = picks()[key];
     const cover = game && coverUrl(game);
-    return `<article class="goty-pick"><button class="goty-pick-main" type="button" data-pick="${key}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}">
-      ${cover ? `<img class="goty-pick-cover" src="${html(cover)}" alt="">` : '<span class="goty-pick-cover" aria-hidden="true">+</span>'}
-      <span class="goty-pick-copy"><small>${label}</small><strong>${html(game?.title || "Choose a game +")}</strong></span></button>
-      ${game?.title ? `<button class="goty-remove" type="button" data-remove="${key}" aria-label="Remove ${html(label)} pick">×</button>` : ""}</article>`;
+    return `<article class="goty-card goty-public-card ${index === 6 ? "goty-card-centered-row-start" : ""}">
+      <button class="goty-category-choice" type="button" data-pick="${key}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}">
+        <span class="goty-category">${label}</span>
+        <span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span>
+        <strong class="goty-pick-title">${html(game?.title || "Choose a game")}</strong>
+      </button>
+      ${game?.title ? `<button class="icon-button goty-remove" type="button" data-remove="${key}" aria-label="Remove ${html(label)} pick">×</button>` : ""}
+    </article>`;
   }).join("");
-  $("#download").disabled = true;
-  painting = paint();
+  $("#download").disabled = downloading || selected().length === 0;
+  $("#status").textContent = selected().length ? "Ready to share your picks." : "Choose a category to start your image.";
+}
+
+function renderHero(data) {
+  const records = new Map((data.games || []).map(game => [String(game.id), game]));
+  const lists = data.settings?.gameOfTheYear || {};
+  const orderedYears = [year, ...Object.keys(lists).filter(value => value !== year).sort().reverse()];
+  let games = [];
+  for (const listYear of orderedYears) {
+    const ids = [...new Set(Object.values(lists[listYear]?.picks || {}))];
+    games = ids.map(id => records.get(String(id))).filter(game => game && coverUrl(game));
+    if (games.length) break;
+  }
+  $("#heroArt").hidden = games.length === 0;
+  if (!games.length) return;
+  const covers = Array.from({ length: Math.max(6, games.length) }, (_, index) => games[index % games.length]);
+  $("#heroRing").innerHTML = covers.map((game, index) => `<figure class="goty-hero-cover" style="--cover-index:${index};--cover-count:${covers.length}"><img src="${html(coverUrl(game))}" alt="" decoding="async"></figure>`).join("");
 }
 
 $("#picks").addEventListener("click", event => {
@@ -115,7 +167,7 @@ async function loadResults(query) {
     $("#searchStatus").textContent = data.results?.length ? "" : "No matching games found. Try another title.";
     for (const game of data.results || []) {
       const button = document.createElement("button");
-      button.className = "goty-result";
+      button.className = "goty-result ghost-button";
       button.type = "button";
       const cover = coverUrl(game);
       button.innerHTML = `${cover ? `<img src="${html(cover)}" alt="" loading="lazy">` : '<span class="goty-result-placeholder"></span>'}<strong>${html(game.title)}</strong><small>${html(game.year)}</small>`;
@@ -127,107 +179,58 @@ async function loadResults(query) {
   }
 }
 
-$("#year").addEventListener("change", event => { year = event.target.value; save(); render(); });
-function setColor(value) { color = value; $("#color").value = value; applyTheme(); save(); render(); }
-$("#color").addEventListener("input", event => setColor(event.target.value));
-document.querySelectorAll("[data-color]").forEach(button => button.addEventListener("click", () => setColor(button.dataset.color)));
-$("#mode").addEventListener("change", event => { mode = event.target.value; applyTheme(); save(); render(); });
 $("#reset").addEventListener("click", () => { years[year] = {}; save(); render(); });
 
-function loadCover(game) {
-  const url = coverUrl(game);
-  if (!url) return Promise.resolve(null);
-  if (!coverPromises.has(url)) coverPromises.set(url, new Promise(resolve => {
-    const image = new Image();
-    const timer = setTimeout(() => { coverPromises.delete(url); resolve(null); }, 10000);
-    image.onload = () => { clearTimeout(timer); resolve(image); };
-    image.onerror = () => { clearTimeout(timer); coverPromises.delete(url); resolve(null); };
-    image.src = url;
-  }));
-  return coverPromises.get(url);
-}
-
-function text(value, x, y, maxWidth, fontSize, fill, weight = 700) {
-  ctx.fillStyle = fill;
-  let size = fontSize;
-  do { ctx.font = `${weight} ${size--}px "Cascadia Code", monospace`; } while (ctx.measureText(value).width > maxWidth && size > 9);
-  ctx.fillText(value, x, y, maxWidth);
-}
-
-function roundedRect(x, y, width, height, radius, fill) {
-  ctx.beginPath(); ctx.roundRect(x, y, width, height, radius); ctx.fillStyle = fill; ctx.fill();
-}
-
-async function paint() {
-  const generation = ++paintGeneration;
-  const rows = GOTY_CATEGORIES.map(([key, label]) => ({ key, label, game: picks()[key] }));
-  const images = await Promise.all(rows.map(row => row.game ? loadCover(row.game) : null));
-  await document.fonts.ready;
-  if (generation !== paintGeneration) return;
-  const light = mode === "light";
-  const background = light ? "#f3f4f8" : "#111216";
-  const foreground = light ? "#181a24" : "#f6f7fb";
-  const muted = light ? "#666b7b" : "#a6adbd";
-  ctx.fillStyle = background; ctx.fillRect(0, 0, 1600, 1400);
-  const glow = ctx.createRadialGradient(170, 20, 0, 170, 20, 1100);
-  glow.addColorStop(0, color + (light ? "20" : "38")); glow.addColorStop(1, color + "00");
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, 1600, 1400);
-  roundedRect(64, 62, 64, 7, 4, color);
-  text("My Games of the Year", 64, 148, 1270, 64, foreground);
-  text(year, 64, 242, 500, 94, color);
-  text("THE GAMES THAT MADE MY YEAR", 65, 288, 1200, 19, muted, 500);
-  const cardWidth = 340, cardHeight = 438, gap = 24, top = 344;
-  for (let index = 0; index < rows.length; index++) {
-    const row = rows[index];
-    const x = index < 4 ? 84 + index * (cardWidth + gap) : 266 + (index - 4) * (cardWidth + gap);
-    const y = top + (index < 4 ? 0 : cardHeight + 38);
-    roundedRect(x, y, cardWidth, cardHeight, 16, light ? "#ffffffb8" : "#ffffff09");
-    text(row.label, x + 16, y + 31, cardWidth - 32, 16, color);
-    const image = images[index];
-    const ix = x + 16, iy = y + 50, iw = cardWidth - 32, ih = 310;
-    ctx.save(); ctx.beginPath(); ctx.roundRect(ix, iy, iw, ih, 8); ctx.clip();
-    if (image) {
-      const scale = Math.max(iw / image.width, ih / image.height);
-      ctx.drawImage(image, ix + (iw - image.width * scale) / 2, iy + (ih - image.height * scale) / 2, image.width * scale, image.height * scale);
-    } else {
-      ctx.fillStyle = color + (light ? "18" : "20"); ctx.fillRect(ix, iy, iw, ih);
-      text(row.game?.title ? row.game.title.slice(0, 2).toUpperCase() : "+", ix + 24, iy + 176, iw - 48, 80, color);
-    }
-    ctx.restore();
-    const title = row.game?.title || "Your pick goes here";
-    // Two lines keep long game names readable in the exported poster.
-    ctx.font = '700 20px "Cascadia Code", monospace';
-    const words = title.split(/\s+/); let line = "", lines = [];
-    for (const word of words) { if (line && ctx.measureText(line + " " + word).width > iw) { lines.push(line); line = word; } else line += (line ? " " : "") + word; }
-    if (line) lines.push(line);
-    text(lines[0] || "", ix, y + 393, iw, 20, row.game ? foreground : muted);
-    if (lines.length > 1) text(lines.slice(1).join(" "), ix, y + 420, iw, 18, foreground);
-  }
-  ctx.fillStyle = color; ctx.fillRect(64, 1320, 1472, 2);
-  text("MY PICKS. MY YEAR.", 64, 1361, 900, 17, muted);
-  ctx.textAlign = "right"; text("MADE WITH GAMELIST", 1536, 1361, 500, 17, foreground); ctx.textAlign = "left";
-  canvas.setAttribute("aria-label", `My Games of the Year ${year}. ${rows.filter(row => row.game?.title).map(row => row.label + ': ' + row.game.title).join('. ')}`);
-  const missing = rows.some((row, index) => row.game?.cover && !images[index]);
-  $("#status").textContent = missing ? "Some artwork couldn’t load; those picks use a title placeholder. Your image is ready to download." : selected().length ? "Your image is ready. Empty categories stay open for your next pick." : "Choose a category to start your image.";
-  $("#download").disabled = selected().length === 0;
-}
-
 $("#download").addEventListener("click", async () => {
+  if (downloading || !selected().length) return;
   const button = $("#download");
-  button.disabled = true;
+  const rows = selected().map(([key, label]) => ({ label, game: picks()[key] }));
+  const settings = imageSettings();
+  downloading = true; button.disabled = true; button.querySelector("span").textContent = "Preparing your picks…";
+  const frame = document.createElement("iframe");
+  frame.className = "goty-export-frame"; frame.title = "Preparing picks image"; frame.tabIndex = -1; frame.setAttribute("aria-hidden", "true"); frame.setAttribute("sandbox", "allow-same-origin");
+  document.body.append(frame);
   try {
-    await painting;
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-    if (!blob) throw new Error("Could not create your image. Please try again.");
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a"); link.href = url; link.download = `my-games-of-the-year-${year}.png`;
-    document.body.append(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-    $("#status").textContent = "Your PNG has been downloaded.";
-  } catch (error) { $("#status").textContent = error.message; }
-  finally { button.disabled = selected().length === 0; }
+    await Promise.all(rows.map(async row => {
+      if (row.game.metadataVersion) return;
+      try {
+        const response = await fetch("/api/goty?" + new URLSearchParams({ year, q: row.game.title }), { signal: AbortSignal.timeout(12000) });
+        if (!response.ok) return;
+        const data = await response.json();
+        const match = data.results?.find(game => game.id === row.game.id);
+        if (match) row.game = { ...row.game, ...match };
+      } catch { /* Existing picks can still be shared while metadata is unavailable. */ }
+    }));
+    const { markup, missing } = await publicGotyPoster({ year, rows, settings, coverUrl });
+    await waitForPublicPoster(frame, markup);
+    await downloadPublicPoster(frame, `my-games-of-the-year-${year}.png`);
+    $("#status").textContent = missing ? "Your picks have been downloaded. Some artwork was unavailable and uses a placeholder." : "Your picks have been downloaded.";
+  } catch (error) { $("#status").textContent = error.message || "Could not prepare your picks. Please try again."; }
+  finally { frame.remove(); downloading = false; button.disabled = selected().length === 0; button.querySelector("span").textContent = "Share your picks"; }
 });
 
 applyTheme();
-document.fonts.load('700 24px "Cascadia Code"').then(render);
 render();
+$("#footerVersion").addEventListener("click", () => location.reload());
+fetch("/version.json", { cache: "no-store" }).then(response => response.ok ? response.json() : null).then(version => {
+  if (!version?.version) return;
+  const date = version.updatedAt ? new Date(version.updatedAt) : null;
+  const stamp = date && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "2-digit", timeZone: "Europe/Madrid" }).format(date).replace("/", ".") : "--.--";
+  $("#footerVersion").textContent = `${version.version}.${stamp}`;
+}).catch(() => {});
+
+// Read the same published theme as the main page, including for first-time
+// visitors. Public picks and the preset choice remain in their separate storage.
+(async () => {
+  try {
+    const response = await fetch("/api/sync", { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (!data.settings || typeof data.settings !== "object") return;
+    site = data.settings;
+    syncThemeOptions();
+    applyTheme();
+    renderHero(data);
+    render();
+  } catch { /* Local settings also support offline previews. */ }
+})();

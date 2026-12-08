@@ -13,7 +13,7 @@ export const GOTY_CATEGORIES = [
 export const AWARD_NOMINEES = {
   2026: {
     source: "https://www.gematsu.com/2026/11/the-game-awards-2026-nominees-announced",
-    fun: ["007 First Light", "CONTROL Resonant", "Grand Theft Auto VI", "Phantom Blade Zero", "Resident Evil Requiem"],
+    fun: ["007 First Light", "CONTROL Resonant", "Grand Theft Auto VI", "The Legend of Zelda: Ocarina of Time", "Phantom Blade Zero", "Resident Evil Requiem"],
     singleplayer: ["007 First Light", "The Blood of Dawnwalker", "CONTROL Resonant", "Grand Theft Auto VI", "Resident Evil Requiem"],
     multiplayer: ["Big Walk", "Call of Duty: Modern Warfare 4", "Gears of War: E-Day", "Marathon", "Meccha Chameleon", "Orbitals"],
     indie: ["Big Walk", "Cairn", "Denshattack!", "Mewgenics!", "Mina the Hollower"],

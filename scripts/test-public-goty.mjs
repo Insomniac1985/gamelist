@@ -9,7 +9,10 @@ globalThis.fetch = async (url, options) => {
   calls.push({ url: String(url), ...options });
   if (String(url).includes("oauth2/token")) return Response.json({ access_token: "test-token", expires_in: 3600 });
   if (fail) return new Response("Unavailable", { status: 503 });
-  return Response.json([{ id: 1, name: "Big Walk", cover: { image_id: "test" }, first_release_date: 1767225600, url: "https://www.igdb.com/games/big-walk" }]);
+  return Response.json([
+    { id: 2, name: "Big Walk", first_release_date: 915148800 },
+    { id: 1, name: "Big Walk", cover: { image_id: "test" }, first_release_date: 1767225600, url: "https://www.igdb.com/games/big-walk", genres: [{ name: "Adventure" }], themes: [{ name: "Fantasy" }], involved_companies: [{ company: { name: "Example Studio" }, developer: true }, { company: { name: "Example Publisher" }, publisher: true }] },
+  ]);
 };
 const env = { IGDB_CLIENT_ID: "test", IGDB_CLIENT_SECRET: "secret" };
 const get = (params, config = env) => onRequestGet({ request: new Request("https://example.com/api/goty?" + params), env: config });
@@ -25,8 +28,16 @@ try {
   assert.equal(nominations.awardCategory, "Best Independent Game");
   assert.ok(nominations.source.startsWith("https://www.gematsu.com/"));
   assert.equal(nominations.results[0].cover, "https://images.igdb.com/igdb/image/upload/t_cover_big/test.jpg");
+  assert.equal(nominations.results.length, 1, "A nominee appears once, with its matching-year release");
+  assert.equal(nominations.results[0].developer, "Example Studio");
+  assert.equal(nominations.results[0].publisher, "Example Publisher");
+  assert.deepEqual(nominations.results[0].genres, ["Adventure"]);
+  assert.deepEqual(nominations.results[0].tags, ["Fantasy"]);
   assert.match(calls.at(-1).body, /where name = \(/);
   assert.match(calls.at(-1).body, /Mina the Hollower/);
+  await get("year=2026&category=fun");
+  assert.match(calls.at(-1).body, /The Legend of Zelda: Ocarina of Time/);
+  assert.match(calls.at(-1).body, /Grand Theft Auto VI/);
   await get("q=" + encodeURIComponent('test"; limit 500; \\'));
   assert.ok(calls.at(-1).body.includes('search "test\\"; limit 500; \\\\";'));
   assert.equal(calls.filter(call => call.url.includes("oauth2/token")).length, 1, "Token reused across searches");

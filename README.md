@@ -317,9 +317,13 @@ The export follows your active theme styling.
 
 If you have a Twitch username set in Settings, the poster footer can include your Twitch channel link alongside the site link.
 
+GOTY exports can have a theme for each year. `gotyYearThemes` is an array of `{ year, accentColor, backgroundImage }` entries, with defaults in `goty-theme.js`. The 2026 theme uses `#f2a366` and `assets/goty-backgrounds/goty-2026.png` for its poster background, heading/category colors and logo tint. Only an exact year match applies; years without an entry use the regular theme. January 1–14 still belongs to the previous GOTY year. Enable **Force default GOTY theme**, beside **Always show Game of the year** in Settings, to use your regular theme for every year.
+
 ### Public GOTY image maker
 
-Open `/goty` to create a personal **My Games of the Year YYYY** image without signing in. Pick games in the seven existing categories, choose a theme color and dark/light appearance, then download the 1600 × 1400 PNG. Picks are stored separately on the current device and never change the shared collection.
+Open `/goty` to create a personal **My Games of the Year YYYY** image without signing in. The current GOTY year (including the January 1–14 rollover) is automatic. Pick games in the seven-category grid and choose an image theme from the shared custom dropdown. The matching **GameAwards YYYY** theme is selected initially; **Default** uses the regular theme. Image themes never change the page's background, colors or fonts.
+
+**Share your picks** downloads the normal GOTY poster style with a larger single-line title, the chosen games, studio/publisher, tags and older release-year badges, without collection KPIs. Its footer includes **Generated with:** and the full host `/goty` URL. The header animates the host's saved GOTY game covers in a continuous loop, respecting reduced-motion preferences. Picks are stored separately on the current device and never change the shared collection. The header links to the host Gamelist and its setup guide; the shared footer retains the version and author credit, with IGDB attribution beneath it.
 
 The public `/api/goty` endpoint uses the site's IGDB credentials for search and artwork. Year-specific Game Awards nominee suggestions are maintained with their source in `goty-data.js` (currently 2026); other years support manual IGDB search. Category mappings are suggestions: surprise uses debut indie nominees, and disappointment is always a personal search. Add future nominee lists to `AWARD_NOMINEES` after they are announced.
 

@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env = {} }) {
   if (!query && !nominees.length) return json({ results: [], source: "", awardCategory: "" });
   if (query && query.length < 2) return json({ results: [] });
   const cache = globalThis.caches?.default;
-  const cacheKey = new Request(url.origin + "/api/goty?" + new URLSearchParams({ year, category, q: query.toLowerCase(), v: "1" }));
+  const cacheKey = new Request(url.origin + "/api/goty?" + new URLSearchParams({ year, category, q: query.toLowerCase(), v: "2" }));
   const cached = await cache?.match(cacheKey);
   if (cached) return cached;
   try {
@@ -24,7 +24,7 @@ export async function onRequestGet({ request, env = {} }) {
     if (!credentials) return json({ error: "Game search is temporarily unavailable. The site owner needs to connect IGDB." }, 503);
     const token = await accessToken(credentials);
     const escape = value => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]/g, " ");
-    const body = `fields name,cover.image_id,first_release_date,url; ${query
+    const body = `fields name,cover.image_id,first_release_date,url,genres.name,themes.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher; ${query
       ? `search "${escape(query)}"; where version_parent = null;`
       : `where name = (${nominees.map(name => `"${escape(name)}"`).join(",")});`} limit 20;`;
     const response = await fetch("https://api.igdb.com/v4/games", {
@@ -36,13 +36,25 @@ export async function onRequestGet({ request, env = {} }) {
       throw new Error("IGDB unavailable");
     }
     const games = await response.json();
-    const results = games.map(game => ({
+    let results = games.map(game => ({
       id: `igdb:${game.id}`, title: game.name,
       cover: game.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${game.cover.image_id}.jpg` : "",
       year: game.first_release_date ? new Date(game.first_release_date * 1000).getUTCFullYear() : "",
       url: game.url || "",
+      developer: (game.involved_companies || []).filter(company => company.developer).map(company => company.company?.name).filter(Boolean).join(", "),
+      publisher: (game.involved_companies || []).filter(company => company.publisher).map(company => company.company?.name).filter(Boolean).join(", "),
+      genres: (game.genres || []).map(genre => genre.name).filter(Boolean),
+      tags: (game.themes || []).map(theme => theme.name).filter(Boolean),
+      metadataVersion: 1,
     }));
-    if (!query) results.sort((a, b) => nominees.indexOf(a.title) - nominees.indexOf(b.title));
+    if (!query) {
+      // Remakes and reboots can share a name with decades-old releases.
+      // Keep the nominee-year match rather than repeating the older record.
+      results.sort((a, b) => Math.abs(Number(a.year || 0) - Number(year)) - Math.abs(Number(b.year || 0) - Number(year)));
+      const seen = new Set();
+      results = results.filter(game => { const name = game.title.toLowerCase(); if (seen.has(name)) return false; seen.add(name); return true; });
+      results.sort((a, b) => nominees.indexOf(a.title) - nominees.indexOf(b.title));
+    }
     const result = json({ results, source: query ? "" : AWARD_NOMINEES[year]?.source || "", awardCategory: query ? "" : GOTY_CATEGORIES.find(([key]) => key === category)[2] });
     result.headers.set("Cache-Control", "public, max-age=3600, s-maxage=21600");
     await cache?.put(cacheKey, result.clone());
