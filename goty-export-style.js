@@ -28,6 +28,7 @@ export function gameOfTheYearExportCss({ theme, main, accent, gradient, bg, glow
       color: ${text};
       font-family: ${bodyFont};
       background:
+        ${theme.gotyYearTheme ? "linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2))," : ""}
         radial-gradient(circle at 78% 9%, ${canvasRgba(glowPrimary, theme.disableGlow ? 0 : 0.24)}, transparent 30%),
         radial-gradient(circle at 11% 84%, ${canvasRgba(glowSecondary, theme.disableGlow ? 0 : 0.16)}, transparent 34%),
         linear-gradient(120deg, ${sweep}, transparent 38%),

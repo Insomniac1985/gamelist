@@ -1,8 +1,8 @@
-import { applySiteTheme, normalizeThemeSettings } from "./theme-system.js";
+import { applySiteTheme, resolveSiteTheme } from "./theme-system.js";
 import { AWARD_NOMINEES } from "./goty-data.js";
 import { publicGotyPoster, waitForPublicPoster, publicPosterPngBlob } from "./goty-poster.js";
 import { normalizeCategoryState, categoryCatalog, activeCategories, cleanCategoryTitle, MAX_GOTY_CATEGORIES, MAX_CUSTOM_CATEGORIES } from "./goty-category-state.js";
-import { gotyYearForDate, gotyThemeForYear, normalizeGotyYearThemes } from "./goty-theme.js";
+import { gotyYearForDate, gotyThemeForYear } from "./goty-theme.js";
 import { bindCardHoverSounds, setSoundsDisabled, setSessionSoundsEnabled, getSoundStatus } from "./card-hover-sound.js";
 import { loadSvgAssets, svgAsset } from "./svg-assets.js";
 
@@ -12,8 +12,10 @@ const readStored = key => { try { return JSON.parse(localStorage.getItem(key) ||
 const saved = readStored(STORAGE_KEY) || {};
 let site = readStored("gamelist:settings:v1") || {};
 const year = gotyYearForDate();
-let themeStyle = saved.imageThemeVersion === 2 && saved.themeYear === year && saved.themeStyle === "default" ? "default" : year;
-const imageSettings = () => ({ ...site, theme: themeStyle === year ? "custom" : site.theme, customTheme: themeStyle === year ? gotyThemeForYear({ ...site, gotyForceDefaultTheme: false }, year) : normalizeThemeSettings(site) });
+const imageSettings = () => {
+  const theme = gotyThemeForYear(site, year);
+  return { ...site, theme: theme.gotyYearTheme ? "custom" : site.theme, customTheme: theme };
+};
 const years = saved.years && typeof saved.years === "object" && !Array.isArray(saved.years) ? saved.years : {};
 const categoryStates = saved.categoryStates && typeof saved.categoryStates === "object" ? saved.categoryStates : {};
 let categoryState = normalizeCategoryState(categoryStates[year]);
@@ -31,10 +33,31 @@ let heroGames = [];
 let hostDisappointment = null;
 let heroSignature = "";
 const mobileLayout = matchMedia("(max-width:689px)");
+// Match the main mobile header: hide after leaving the top, reveal at the top.
+const mobileHeader = $(".goty-nav");
+let headerScrollScheduled = false;
+function updateMobileHeader() {
+  headerScrollScheduled = false;
+  if (document.querySelector("dialog[open]")) return;
+  const hidden = mobileLayout.matches && scrollY >= 120 && !mobileHeader.contains(document.activeElement);
+  mobileHeader.classList.toggle("is-scroll-hidden", hidden);
+  mobileHeader.inert = hidden;
+  syncDownloadVisibility();
+}
+window.addEventListener("scroll", () => {
+  if (headerScrollScheduled) return;
+  headerScrollScheduled = true;
+  requestAnimationFrame(updateMobileHeader);
+}, { passive:true });
+mobileLayout.addEventListener("change", updateMobileHeader);
+
 const html = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
 const picks = () => years[year] && typeof years[year] === "object" ? years[year] : (years[year] = {});
 const selected = () => activeCategories(categoryState).filter(([key]) => picks()[key]?.title);
 const canShare = () => Boolean(picks().fun?.title) && selected().length <= MAX_GOTY_CATEGORIES;
+function syncDownloadVisibility() {
+  $("#download").hidden = !canShare() || (mobileLayout.matches && !mobileHeader.classList.contains("is-scroll-hidden"));
+}
 const definition = key => categoryCatalog(categoryState).find(([id]) => id === key);
 const coverUrl = game => {
   try {
@@ -46,52 +69,11 @@ const coverUrl = game => {
   } catch { return ""; }
 };
 
-syncThemeOptions();
 
 function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ year, themeStyle, themeYear: year, imageThemeVersion: 2, years, categoryStates: { ...categoryStates, [year]: categoryState } })); }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ year, years, categoryStates: { ...categoryStates, [year]: categoryState } })); }
   catch { $("#status").textContent = "Device storage is unavailable. You can still download your image."; }
 }
-
-function syncThemeOptions() {
-  const annual = normalizeGotyYearThemes(site.gotyYearThemes).find(row => row.year === year);
-  if (!annual || themeStyle !== year) themeStyle = "default";
-  const choices = [{ value: "default", label: "Default" }, ...(annual ? [{ value: year, label: `GameAwards ${year}` }] : [])];
-  $("#themeValue").textContent = choices.find(choice => choice.value === themeStyle).label;
-  $("#themeMenu").innerHTML = choices.map(choice => `<button type="button" class="platform-logo-option ${choice.value === themeStyle ? "is-selected" : ""}" role="option" tabindex="-1" data-theme="${choice.value}" aria-selected="${choice.value === themeStyle}"><span class="platform-logo-choice platform-generic"><span class="platform-logo-choice-label">${html(choice.label)}</span></span></button>`).join("");
-}
-
-function closeThemeMenu() {
-  $("#themeControl").classList.remove("is-open");
-  $("#themeTrigger").setAttribute("aria-expanded", "false");
-}
-
-$("#themeTrigger").addEventListener("click", () => {
-  const open = $("#themeControl").classList.toggle("is-open");
-  $("#themeTrigger").setAttribute("aria-expanded", String(open));
-});
-$("#themeMenu").addEventListener("click", event => {
-  const option = event.target.closest("[data-theme]");
-  if (!option) return;
-  themeStyle = option.dataset.theme;
-  closeThemeMenu(); syncThemeOptions(); save(); render();
-  $("#themeTrigger").focus();
-});
-document.addEventListener("pointerdown", event => { if (!$("#themeControl").contains(event.target)) closeThemeMenu(); });
-$("#themeControl").addEventListener("focusout", event => { if (!$("#themeControl").contains(event.relatedTarget)) closeThemeMenu(); });
-$("#themeControl").addEventListener("keydown", event => {
-  const options = [...$("#themeMenu").querySelectorAll("[role=option]")];
-  if (event.key === "Escape") { event.preventDefault(); closeThemeMenu(); $("#themeTrigger").focus(); return; }
-  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-  event.preventDefault();
-  $("#themeControl").classList.add("is-open"); $("#themeTrigger").setAttribute("aria-expanded", "true");
-  let index = options.indexOf(document.activeElement);
-  if (event.key === "Home") index = 0;
-  else if (event.key === "End") index = options.length - 1;
-  else if (index < 0) index = event.key === "ArrowDown" ? 0 : options.length - 1;
-  else index = (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
-  options[index]?.focus();
-});
 
 function applyTheme() {
   applySiteTheme(site);
@@ -120,11 +102,12 @@ function render() {
   shareRevision++; cachedShare = null;
   $("#pickCount").textContent = `${selected().length} / ${MAX_GOTY_CATEGORIES}`;
   $("#download").disabled = downloading || !canShare();
-  $("#status").textContent = canShare() ? "" : "Pick your most fun game to share your image.";
+  syncDownloadVisibility();
+  $("#status").textContent = "";
   renderHero();
   $("#mobilePicks").innerHTML = activeCategories(categoryState).map(([key, label]) => {
     const game = picks()[key]; const cover = game && coverUrl(game);
-    return `<article class="goty-card goty-mobile-card"><button class="goty-category-choice" type="button" data-pick="${html(key)}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}"><span class="goty-category">${html(label)}</span><span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span><strong class="goty-pick-title">${html(game?.title || "Choose your pick")}</strong></button>${key !== "fun" ? `<button class="icon-button goty-remove" type="button" data-remove-category="${html(key)}" aria-label="Remove ${html(label)} category" data-sound-action="delete">×</button>` : ""}</article>`;
+    return `<article class="goty-card goty-mobile-card${game ? "" : " goty-mobile-empty"}"><button class="goty-category-choice" type="button" data-pick="${html(key)}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}"><span class="goty-category">${html(label)}</span><span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span><strong class="goty-pick-title">${html(game?.title || "Choose your pick")}</strong></button>${key !== "fun" ? `<button class="icon-button goty-remove" type="button" data-remove-category="${html(key)}" aria-label="${game ? "Clear " + html(game.title) + " from " + html(label) : "Remove " + html(label) + " category"}" data-sound-action="delete">×</button>` : ""}</article>`;
   }).join("") + (categoryState.active.length < MAX_GOTY_CATEGORIES ? '<article class="goty-card goty-mobile-card goty-add-card"><button class="goty-category-choice" type="button" data-add-category aria-label="Add categories"><span class="goty-cover goty-empty-cover"><span class="goty-add-content"><span class="goty-add-plus" aria-hidden="true">+</span><span>Add category</span></span></span></button></article>' : "");
   const generation = ++previewGeneration;
   if (mobileLayout.matches) return;
@@ -132,7 +115,7 @@ function render() {
     if (generation !== previewGeneration) return;
     try {
       const rows = activeCategories(categoryState).map(([key, label]) => ({ key, label, game: picks()[key] || null }));
-      const { markup } = await publicGotyPoster({ year, rows, settings: imageSettings(), coverUrl, interactive: true });
+      const { markup } = await publicGotyPoster({ year, rows, settings: imageSettings(), coverUrl, interactive: true, controlColor: resolveSiteTheme(site).mainColor });
       if (generation !== previewGeneration) return;
       const node = await waitForPublicPoster($("#pickingPoster"), markup);
       if (generation !== previewGeneration) return;
@@ -149,7 +132,6 @@ function render() {
         window.scrollBy({ top: event.deltaY * unit, behavior: "instant" });
         $("#pickingViewport").scrollBy({ left: event.deltaX * unit, behavior: "instant" });
       }, { passive: false });
-      node.ownerDocument.addEventListener("pointerdown", () => { closeThemeMenu(); }, { passive: true });
       bindCardHoverSounds(node.ownerDocument);
       resizePickingPoster();
     } catch { if (generation === previewGeneration) $("#status").textContent = "Could not prepare your image. Change a category to try again."; }
@@ -159,7 +141,12 @@ mobileLayout.addEventListener("change", render);
 $("#mobilePicks").addEventListener("click", event => {
   if (event.target.closest("[data-add-category]")) { openCategories(); return; }
   const remove = event.target.closest("[data-remove-category]");
-  if (remove) { removeCategory(remove.dataset.removeCategory); return; }
+  if (remove) {
+    const key = remove.dataset.removeCategory;
+    if (picks()[key]) { delete picks()[key]; save(); render(); }
+    else removeCategory(key);
+    return;
+  }
   const pick = event.target.closest("[data-pick]"); if (pick) openPicker(pick.dataset.pick);
 });
 
@@ -247,16 +234,73 @@ function renderHero() {
   const signature = games.map(game => game.id || game.cover).join("|");
   if (signature === heroSignature) return;
   heroSignature = signature;
-  $("#heroRing").innerHTML = games.map((game, index) => `<figure class="goty-hero-cover" style="--cover-index:${index};--cover-count:${games.length}"><img src="${html(coverUrl(game))}" alt="" decoding="async"></figure>`).join("");
+  $("#heroRing").innerHTML = games.map((game, index) => `<figure class="goty-hero-cover" style="--cover-index:${index};--cover-count:${games.length}"><img src="${html(coverUrl(game))}" alt="" decoding="async" draggable="false"></figure>`).join("");
 }
+
+const heroSwipeArea = $("#heroArt");
+let heroDrag = null;
+let heroMomentum = 0;
+const wrapHeroTime = (time, duration) => ((time % duration) + duration) % duration;
+heroSwipeArea.addEventListener("pointerdown", event => {
+  if (!event.isPrimary || (event.pointerType !== "touch" && event.button !== 0)) return;
+  const animation = $("#heroRing").getAnimations()[0];
+  if (!animation) return;
+  cancelAnimationFrame(heroMomentum);
+  animation.play();
+  heroDrag = { id:event.pointerId, animation, x:event.clientX, y:event.clientY, lastX:event.clientX, lastTime:performance.now(), velocity:0, dragging:false, start:Number(animation.currentTime || 0), duration:Number(animation.effect.getTiming().duration), factor:24000 / (heroSwipeArea.clientWidth * 2) };
+  heroSwipeArea.setPointerCapture(event.pointerId);
+});
+heroSwipeArea.addEventListener("pointermove", event => {
+  const drag = heroDrag;
+  if (!drag || drag.id !== event.pointerId) return;
+  const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+  if (!drag.dragging) {
+    if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { heroDrag = null; return; }
+    if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
+    drag.dragging = true;
+    drag.animation.pause();
+    heroSwipeArea.classList.add("is-dragging");
+  }
+  const now = performance.now();
+  drag.velocity = (event.clientX - drag.lastX) / Math.max(8, now - drag.lastTime);
+  drag.lastX = event.clientX; drag.lastTime = now;
+  drag.animation.currentTime = wrapHeroTime(drag.start - dx * drag.factor, drag.duration);
+});
+function endHeroSwipe(event) {
+  const drag = heroDrag;
+  if (!drag || drag.id !== event.pointerId) return;
+  heroDrag = null;
+  heroSwipeArea.classList.remove("is-dragging");
+  if (heroSwipeArea.hasPointerCapture(event.pointerId)) heroSwipeArea.releasePointerCapture(event.pointerId);
+  if (!drag.dragging) return;
+  let velocity = event.type === "pointercancel" || performance.now() - drag.lastTime > 100 ? 0 : Math.max(-2, Math.min(2, drag.velocity));
+  let previous = performance.now();
+  const coast = now => {
+    const elapsed = Math.min(32, now - previous); previous = now;
+    drag.animation.currentTime = wrapHeroTime(Number(drag.animation.currentTime) - velocity * elapsed * drag.factor, drag.duration);
+    velocity *= Math.exp(-elapsed / 120);
+    if (Math.abs(velocity) > .02) heroMomentum = requestAnimationFrame(coast);
+    else drag.animation.play();
+  };
+  heroMomentum = requestAnimationFrame(coast);
+}
+heroSwipeArea.addEventListener("pointerup", endHeroSwipe);
+heroSwipeArea.addEventListener("pointercancel", endHeroSwipe);
 
 function openPicker(key) {
   activeCategory = key;
   if (!definition(key)) return;
   $("#pickerTitle").textContent = definition(key)[1];
-  $("#search").value = "";
+  const search = $("#search");
+  const hasNominees = Boolean(definition(key)[2] && AWARD_NOMINEES[year]?.[key]?.length);
+  const focusSearch = !mobileLayout.matches || !hasNominees;
+  search.value = "";
+  // Set autofocus before opening so mobile browsers open the keyboard within
+  // the original tap, without waiting for a request or animation.
+  search.autofocus = focusSearch;
+  $("#closePicker").autofocus = !focusSearch;
   $("#picker").showModal();
-  $("#search").focus();
+  if (focusSearch) search.focus({ preventScroll:true });
   loadResults("");
 }
 
@@ -352,7 +396,7 @@ fetch("/version.json", { cache: "no-store" }).then(response => response.ok ? res
 }).catch(() => {});
 
 // Read the same published theme as the main page, including for first-time
-// visitors. Public picks and the preset choice remain in their separate storage.
+// visitors. Public picks remain in their separate device storage.
 (async () => {
   try {
     const data = await window.gotySiteReady;
@@ -361,7 +405,6 @@ fetch("/version.json", { cache: "no-store" }).then(response => response.ok ? res
     site = data.settings;
     const excludedId = site.gameOfTheYear?.[year]?.picks?.disappointment;
     hostDisappointment = (data.games || []).find(game => String(game.id) === String(excludedId)) || null;
-    syncThemeOptions();
     applyTheme();
     render();
   } catch { /* Local settings also support offline previews. */ }
