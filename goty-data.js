@@ -4,7 +4,7 @@ export const GOTY_CATEGORIES = [
   ["multiplayer", "FAVORITE MULTIPLAYER", "Best Multiplayer"],
   ["indie", "FAVORITE INDIE", "Best Independent Game"],
   ["soundtrack", "FAVORITE SOUNDTRACK", "Best Score and Music"],
-  ["surprise", "BIGGEST SURPRISE", "Best Debut Indie Game"],
+  ["surprise", "BIGGEST SURPRISE", ""],
   ["disappointment", "BIGGEST DISAPPOINTMENT", ""],
 ];
 
@@ -18,7 +18,7 @@ export const AWARD_NOMINEES = {
     multiplayer: ["Big Walk", "Call of Duty: Modern Warfare 4", "Gears of War: E-Day", "Marathon", "Meccha Chameleon", "Orbitals"],
     indie: ["Big Walk", "Cairn", "Denshattack!", "Mewgenics!", "Mina the Hollower"],
     soundtrack: ["Ace Combat 8: Wings of Theve", "Grand Theft Auto VI", "Mixtape", "Phantom Blade Zero"],
-    surprise: ["Dressmaker", "Esoteric Ebb", "Orbitals", "REPLACED", "Silver Pines"],
+    surprise: [],
     disappointment: [],
   },
 };

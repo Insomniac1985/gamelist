@@ -325,7 +325,7 @@ Open `/goty` to create a personal **My Games of the Year YYYY** image without si
 
 **Share your picks** downloads the normal GOTY poster style with a larger single-line title, the chosen games, studio/publisher, tags and older release-year badges, without collection KPIs. Its footer includes **Generated with:** and the full host `/goty` URL. The header animates the host's saved GOTY game covers in a continuous loop, respecting reduced-motion preferences. Picks are stored separately on the current device and never change the shared collection. The header links to the host Gamelist and its setup guide; the shared footer retains the version and author credit, with IGDB attribution beneath it.
 
-The public `/api/goty` endpoint uses the site's IGDB credentials for search and artwork. Year-specific Game Awards nominee suggestions are maintained with their source in `goty-data.js` (currently 2026); other years support manual IGDB search. Category mappings are suggestions: surprise uses debut indie nominees, and disappointment is always a personal search. Add future nominee lists to `AWARD_NOMINEES` after they are announced.
+The public `/api/goty` endpoint uses the site's IGDB credentials for search and artwork. Year-specific Game Awards nominee suggestions are maintained with their source in `goty-data.js` (currently 2026); other years support manual IGDB search. Category mappings are suggestions; surprise and disappointment always start with a personal search. Duplicate names prefer the selected GOTY year in both suggestions and search results. Add future nominee lists to `AWARD_NOMINEES` after they are announced.
 
 ### Import and Export your data as CSV
 

@@ -41,6 +41,11 @@ try {
   assert.equal(await page.getByRole("button", { name: "Share your picks", exact: true }).isDisabled(), true);
   assert.equal(await page.locator("#download .download-icon").count(), 1);
   assert.equal(await page.locator("#themeValue").textContent(), "GameAwards 2026", "The current year's image style is the initial preset");
+  assert.equal(await page.locator(".goty-controls").count(), 0, "No separate controls box");
+  assert.deepEqual(await page.locator(".goty-heading-actions").evaluate(el => [...el.children].map(child => child.id || child.className)), ["pickCount", "goty-theme-field", "download"]);
+  const actionPositions = await page.locator(".goty-heading-actions").evaluate(el => [...el.children].map(child => { const r = child.getBoundingClientRect(); return { x: r.x, center: r.y + r.height / 2 }; }));
+  assert.ok(actionPositions[0].x < actionPositions[1].x && actionPositions[1].x < actionPositions[2].x);
+  assert.ok(Math.max(...actionPositions.map(item => item.center)) - Math.min(...actionPositions.map(item => item.center)) < 1, "Desktop actions align in one row");
   const originalPageStyle = await page.evaluate(() => ({ background: getComputedStyle(document.querySelector(".backdrop")).backgroundImage, heading: getComputedStyle(document.querySelector("h1")).color, accent: getComputedStyle(document.documentElement).getPropertyValue("--accent") }));
   assert.match(originalPageStyle.background, /backdrop\.png/);
   assert.doesNotMatch(originalPageStyle.background, /goty-2026/);
@@ -74,7 +79,14 @@ try {
   assert.deepEqual(await page.evaluate(() => ({ background: getComputedStyle(document.querySelector(".backdrop")).backgroundImage, heading: getComputedStyle(document.querySelector("h1")).color, accent: getComputedStyle(document.documentElement).getPropertyValue("--accent") })), originalPageStyle, "Export style never changes the page theme");
   await page.locator('[data-pick="fun"]').click();
   await page.getByRole("button", { name: /Game of the Year nominee/ }).waitFor();
-  assert.match(await page.locator("#suggestionNote").innerText(), /Game of the Year/);
+  assert.equal(await page.locator("#suggestionNote").count(), 0);
+  await page.locator("#closePicker").click();
+  const suggestionRequests = apiRequests.filter(request => request.path === "/api/goty").length;
+  await page.locator('[data-pick="surprise"]').click();
+  assert.equal(await page.locator(".goty-result").count(), 0);
+  assert.equal(apiRequests.filter(request => request.path === "/api/goty").length, suggestionRequests, "Biggest surprise has no preset request");
+  await page.locator("#search").fill("Personal surprise");
+  await page.getByRole("button", { name: /Personal surprise/ }).waitFor();
   await page.locator("#closePicker").click();
   await page.locator('[data-pick="indie"]').click();
   assert.ok((await page.locator("#picker").boundingBox()).width >= 1100);
