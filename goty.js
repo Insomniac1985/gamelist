@@ -33,6 +33,23 @@ let heroGames = [];
 let hostDisappointment = null;
 let heroSignature = "";
 const mobileLayout = matchMedia("(max-width:689px)");
+// Match the main mobile header: hide after leaving the top, reveal at the top.
+const mobileHeader = $(".goty-nav");
+let headerScrollScheduled = false;
+function updateMobileHeader() {
+  headerScrollScheduled = false;
+  if (document.querySelector("dialog[open]")) return;
+  const hidden = mobileLayout.matches && scrollY >= 120 && !mobileHeader.contains(document.activeElement);
+  mobileHeader.classList.toggle("is-scroll-hidden", hidden);
+  mobileHeader.inert = hidden;
+}
+window.addEventListener("scroll", () => {
+  if (headerScrollScheduled) return;
+  headerScrollScheduled = true;
+  requestAnimationFrame(updateMobileHeader);
+}, { passive:true });
+mobileLayout.addEventListener("change", updateMobileHeader);
+
 const html = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
 const picks = () => years[year] && typeof years[year] === "object" ? years[year] : (years[year] = {});
 const selected = () => activeCategories(categoryState).filter(([key]) => picks()[key]?.title);
@@ -214,9 +231,16 @@ function openPicker(key) {
   activeCategory = key;
   if (!definition(key)) return;
   $("#pickerTitle").textContent = definition(key)[1];
-  $("#search").value = "";
+  const search = $("#search");
+  const hasNominees = Boolean(definition(key)[2] && AWARD_NOMINEES[year]?.[key]?.length);
+  const focusSearch = !mobileLayout.matches || !hasNominees;
+  search.value = "";
+  // Set autofocus before opening so mobile browsers open the keyboard within
+  // the original tap, without waiting for a request or animation.
+  search.autofocus = focusSearch;
+  $("#closePicker").autofocus = !focusSearch;
   $("#picker").showModal();
-  $("#search").focus();
+  if (focusSearch) search.focus({ preventScroll:true });
   loadResults("");
 }
 

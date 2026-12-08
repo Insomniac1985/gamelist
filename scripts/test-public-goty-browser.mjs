@@ -123,7 +123,7 @@ try {
     await page.locator("#mobilePicks").waitFor({ state: "visible" }); assert.equal(await page.locator("#pickingViewport").isVisible(), false);
     assert.equal(await page.locator("#mobilePicks > .goty-card").count(), 8);
     assert.equal(await page.locator("#mobilePicks").evaluate(el => getComputedStyle(el).borderTopWidth), "0px");
-    assert.equal(await page.locator("#mobilePicks .goty-empty-cover").first().evaluate(el => getComputedStyle(el).backgroundImage), "none");
+    await page.waitForFunction(() => { const cover = document.querySelector("#mobilePicks .goty-empty-cover"); return cover && getComputedStyle(cover).backgroundImage === "none"; });
     const cards = await page.locator("#mobilePicks > .goty-card").evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y }; }));
     assert.ok(cards[1].x > cards[0].x && Math.abs(cards[1].y - cards[0].y) < 1 && cards[2].y > cards[0].y, `Two columns at ${width}px: ${JSON.stringify(cards.slice(0, 3))}`);
     const overflow = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth, nodes: [...document.body.querySelectorAll("*")].filter(node => node.getBoundingClientRect().right > innerWidth + 1).map(node => ({ tag: node.id || node.className || node.tagName, text: node.textContent.slice(0, 60), parent: node.parentElement.className, right: node.getBoundingClientRect().right })).slice(0, 10) }));
@@ -137,10 +137,25 @@ try {
       return { sameLine: Math.abs((count.top + count.bottom - title.top - title.bottom) / 2) <= 2, title: { top: title.top, bottom: title.bottom }, count: { top: count.top, bottom: count.bottom }, fixed: getComputedStyle(document.querySelector("#download")).position, right: innerWidth - button.right, bottom: innerHeight - button.bottom };
     });
     assert.equal(layout.sameLine, true, JSON.stringify(layout)); assert.equal(layout.fixed, "fixed"); assert.equal(layout.right, 18); assert.equal(layout.bottom, 18);
+    assert.equal((await page.locator("#download").boundingBox()).height, 56);
+    assert.equal(await page.locator("body").evaluate(el => getComputedStyle(el).paddingBottom), "0px");
+    const nav = await page.locator(".goty-nav").evaluate(el => ({ display:getComputedStyle(el).display, singleRow:Math.abs(el.querySelector(".brand").getBoundingClientRect().top - el.querySelector(".goty-top-actions").getBoundingClientRect().top) < 1 }));
+    assert.deepEqual(nav, { display:"grid", singleRow:true });
     const [mobileDownload] = await Promise.all([page.waitForEvent("download"), page.locator("#download").click()]);
     assert.equal(await mobileDownload.failure(), null);
   }
-  await page.locator('#mobilePicks [data-pick="fun"]').click(); await page.locator("#closePicker").click();
+  await page.evaluate(() => { document.activeElement?.blur(); scrollTo({top:200,behavior:"instant"}); });
+  await page.waitForFunction(() => document.querySelector(".goty-nav").inert);
+  await page.evaluate(() => scrollTo({top:0,behavior:"instant"}));
+  await page.waitForFunction(() => !document.querySelector(".goty-nav").inert);
+  for (const key of ["surprise", "disappointment", customKey]) {
+    await page.locator(`#mobilePicks [data-pick="${key}"]`).click();
+    assert.equal(await page.locator("#search").evaluate(el => el === document.activeElement && el.autofocus), true, `${key} starts typing immediately`);
+    await page.locator("#closePicker").click();
+  }
+  await page.locator('#mobilePicks [data-pick="fun"]').click();
+  assert.equal(await page.locator("#search").evaluate(el => el === document.activeElement), false, "Nominee categories initially show suggestions without the keyboard");
+  await page.locator("#closePicker").click();
   await page.locator('#mobilePicks [data-remove-category="award-art"]').click(); assert.equal(await page.locator("#mobilePicks [data-pick]").count(), 7);
   assert.equal(await page.locator('#mobilePicks [data-add-category] .goty-category,#mobilePicks [data-add-category] .goty-pick-title').count(), 0);
   assert.equal(await page.locator('#mobilePicks [data-add-category] .goty-add-plus').evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
