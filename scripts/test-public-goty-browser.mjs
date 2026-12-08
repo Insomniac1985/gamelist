@@ -81,6 +81,24 @@ try {
   await page.waitForFunction(before => scrollY > before, scrollBefore);
   assert.equal(await preview.locator(".goty-export-card").first().evaluate(el => getComputedStyle(el).borderTopWidth), "2px");
   assert.equal(await page.locator("#heroRing").evaluate(el => getComputedStyle(el).animationIterationCount), "infinite");
+  await page.locator("#heroArt").scrollIntoViewIfNeeded();
+  const desktopHero = await page.locator("#heroArt").boundingBox();
+  const dragHero = async dx => {
+    const x=desktopHero.x+desktopHero.width/2, y=desktopHero.y+desktopHero.height/2;
+    await page.mouse.move(x,y); await page.mouse.down();
+    const before=await page.locator("#heroRing").evaluate(el => Number(el.getAnimations()[0].currentTime));
+    await page.mouse.move(x+dx,y,{steps:6});
+    assert.equal(await page.locator("#heroArt").evaluate(el => getComputedStyle(el).cursor), "grabbing");
+    const after=await page.locator("#heroRing").evaluate(el => Number(el.getAnimations()[0].currentTime));
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector("#heroRing").getAnimations()[0].playState === "running");
+    assert.equal(await page.locator("#heroArt").evaluate(el => el.classList.contains("is-dragging")), false);
+    return ((after-before+12000)%24000+24000)%24000-12000;
+  };
+  assert.ok(await dragHero(-90)>500, "Mouse dragging left advances the desktop carousel");
+  assert.ok(await dragHero(90)<-500, "Mouse dragging right rewinds the desktop carousel");
+  assert.match(await page.locator(".goty-hero-cover").first().evaluate(el => getComputedStyle(el,"::after").backgroundImage), /43, 43, 43/);
+
   assert.ok((await page.locator("#heroRing img").evaluateAll(images => images.map(img => img.src))).every(src => src.includes("nominee-") && !src.includes("nominee-6")), "Hero uses award nominees and excludes the host's disappointment");
   assert.match(await preview.locator("h1").evaluate(el => getComputedStyle(el).backgroundImage), /242, 163, 102/);
   const openCategoryList = async () => {

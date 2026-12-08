@@ -234,7 +234,7 @@ function renderHero() {
   const signature = games.map(game => game.id || game.cover).join("|");
   if (signature === heroSignature) return;
   heroSignature = signature;
-  $("#heroRing").innerHTML = games.map((game, index) => `<figure class="goty-hero-cover" style="--cover-index:${index};--cover-count:${games.length}"><img src="${html(coverUrl(game))}" alt="" decoding="async"></figure>`).join("");
+  $("#heroRing").innerHTML = games.map((game, index) => `<figure class="goty-hero-cover" style="--cover-index:${index};--cover-count:${games.length}"><img src="${html(coverUrl(game))}" alt="" decoding="async" draggable="false"></figure>`).join("");
 }
 
 const heroSwipeArea = $("#heroArt");
@@ -242,12 +242,13 @@ let heroDrag = null;
 let heroMomentum = 0;
 const wrapHeroTime = (time, duration) => ((time % duration) + duration) % duration;
 heroSwipeArea.addEventListener("pointerdown", event => {
-  if (!mobileLayout.matches || event.pointerType !== "touch" || !event.isPrimary) return;
+  if (!event.isPrimary || (event.pointerType !== "touch" && event.button !== 0)) return;
   const animation = $("#heroRing").getAnimations()[0];
   if (!animation) return;
   cancelAnimationFrame(heroMomentum);
   animation.play();
   heroDrag = { id:event.pointerId, animation, x:event.clientX, y:event.clientY, lastX:event.clientX, lastTime:performance.now(), velocity:0, dragging:false, start:Number(animation.currentTime || 0), duration:Number(animation.effect.getTiming().duration), factor:24000 / (heroSwipeArea.clientWidth * 2) };
+  heroSwipeArea.setPointerCapture(event.pointerId);
 });
 heroSwipeArea.addEventListener("pointermove", event => {
   const drag = heroDrag;
@@ -258,7 +259,7 @@ heroSwipeArea.addEventListener("pointermove", event => {
     if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
     drag.dragging = true;
     drag.animation.pause();
-    heroSwipeArea.setPointerCapture(event.pointerId);
+    heroSwipeArea.classList.add("is-dragging");
   }
   const now = performance.now();
   drag.velocity = (event.clientX - drag.lastX) / Math.max(8, now - drag.lastTime);
@@ -269,15 +270,16 @@ function endHeroSwipe(event) {
   const drag = heroDrag;
   if (!drag || drag.id !== event.pointerId) return;
   heroDrag = null;
-  if (!drag.dragging) return;
+  heroSwipeArea.classList.remove("is-dragging");
   if (heroSwipeArea.hasPointerCapture(event.pointerId)) heroSwipeArea.releasePointerCapture(event.pointerId);
+  if (!drag.dragging) return;
   let velocity = event.type === "pointercancel" || performance.now() - drag.lastTime > 100 ? 0 : Math.max(-2, Math.min(2, drag.velocity));
   let previous = performance.now();
   const coast = now => {
     const elapsed = Math.min(32, now - previous); previous = now;
     drag.animation.currentTime = wrapHeroTime(Number(drag.animation.currentTime) - velocity * elapsed * drag.factor, drag.duration);
     velocity *= Math.exp(-elapsed / 120);
-    if (Math.abs(velocity) > .02 && mobileLayout.matches) heroMomentum = requestAnimationFrame(coast);
+    if (Math.abs(velocity) > .02) heroMomentum = requestAnimationFrame(coast);
     else drag.animation.play();
   };
   heroMomentum = requestAnimationFrame(coast);

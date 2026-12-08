@@ -9,14 +9,15 @@
 .goty-intro-copy { flex:1; min-width:0; max-width:1000px; }
 .goty-intro h1 { max-width:none; font-family:var(--display-title-font); color:transparent; background:linear-gradient(135deg,var(--title-gradient-start,var(--accent)),var(--title-gradient-end,var(--accent))); background-clip:text; -webkit-background-clip:text; font-size:clamp(32px,4.6vw,70px); line-height:1.13; margin:0 0 20px; }
 .goty-intro p { max-width:720px; margin:0; color:var(--muted); line-height:1.8; }
-.goty-hero-art { --orbit-radius:185px; --hero-card-width:124px; --hero-card-height:178px; flex:0 0 520px; height:350px; perspective:1100px; overflow:hidden; mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent); }
+.goty-hero-art { --orbit-radius:185px; --hero-card-width:124px; --hero-card-height:178px; flex:0 0 520px; height:350px; perspective:1100px; overflow:hidden; touch-action:pan-y; user-select:none; cursor:grab; mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent); }
+.goty-hero-art.is-dragging { cursor:grabbing; }
 .goty-hero-stage { position:relative; width:100%; height:100%; transform:rotateX(-12deg); transform-style:preserve-3d; }
 .goty-hero-ring { position:absolute; inset:0; transform-style:preserve-3d; animation:gotyHeroLoop 24s linear infinite; }
 .goty-hero-trophy { position:absolute; left:50%; top:50%; width:110px; height:110px; color:#ffe985; transform:translate(-50%,-50%) translateZ(0); }
 .goty-hero-trophy .trophy-icon { width:100%; height:100%; stroke:currentColor; filter:drop-shadow(0 0 10px rgba(255,217,102,.25)); }
 .goty-hero-cover { position:absolute; left:calc(50% - var(--hero-card-width) / 2); top:calc(50% - var(--hero-card-height) / 2); width:var(--hero-card-width); height:var(--hero-card-height); margin:0; transform:rotateY(calc(var(--cover-index) * 360deg / var(--cover-count))) translateZ(var(--orbit-radius)); transform-style:preserve-3d; }
-.goty-hero-cover::after { content:""; position:absolute; inset:0; border:1px solid rgba(255,255,255,.1); border-radius:8px; background:linear-gradient(145deg,#36363a,#252528 65%,#1d1d20); filter:blur(2px); box-shadow:0 6px 12px rgba(0,0,0,.16); transform:rotateY(180deg); backface-visibility:hidden; }
-.goty-hero-cover img { backface-visibility:hidden; transform:translateZ(.1px); display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; box-shadow:0 6px 12px rgba(0,0,0,.22); }
+.goty-hero-cover::after { content:""; position:absolute; inset:0; border:1px solid rgba(255,255,255,.1); border-radius:8px; background:linear-gradient(145deg,#303030,#2b2b2b 65%,#252525); filter:blur(2px); box-shadow:0 6px 12px rgba(0,0,0,.16); transform:rotateY(180deg); backface-visibility:hidden; }
+.goty-hero-cover img { -webkit-user-drag:none; backface-visibility:hidden; transform:translateZ(.1px); display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; box-shadow:0 6px 12px rgba(0,0,0,.22); }
 @keyframes gotyHeroLoop { from { transform:rotateY(0deg); } to { transform:rotateY(-360deg); } }
 .goty-heading-actions { display:flex; align-items:center; justify-content:flex-end; gap:12px; max-width:100%; margin-left:auto; }
 .goty-heading-actions #pickCount { flex:none; color:var(--muted); font-size:12px; white-space:nowrap; }
@@ -88,8 +89,6 @@ body.goty-landing .goty-search-dialog .goty-search-content { padding:24px; borde
 
 @media(max-width:689px) {
   body.goty-landing { overflow-x:clip; padding-bottom:0; }
-  .goty-hero-art { touch-action:pan-y; user-select:none; }
-  .goty-hero-cover img { -webkit-user-drag:none; }
   #categoryDialog { overflow:hidden; }
   #categoryDialog .goty-search-content { display:flex; flex-direction:column; box-sizing:border-box; max-height:85dvh; overflow:hidden; }
   #categoryDialog .goty-search-content > :not(.goty-category-options) { flex-shrink:0; }
