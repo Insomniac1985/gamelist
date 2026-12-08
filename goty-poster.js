@@ -47,6 +47,12 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl }) {
   const css = gameOfTheYearExportCss({ theme, main, accent, gradient: theme.gradient ? theme.gradientColor : main, bg: background, glowPrimary: sourceColor(theme.glowPrimary), glowSecondary: sourceColor(theme.glowSecondary) });
   const cards = rows.map((row, index) => {
     const cover = covers[index];
+    const game = row.game;
+    const studio = [game.developer, game.publisher && game.publisher !== game.developer ? game.publisher : ""].filter(Boolean).join(" / ");
+    const genres = Array.isArray(game.genres) ? game.genres : String(game.genres || "").split(",");
+    const tags = [...new Set([...genres, ...(Array.isArray(game.tags) ? game.tags : [])].map(tag => String(tag).trim()).filter(Boolean))].slice(0, 2);
+    const releaseYear = game.year || String(game.releaseDate || "").slice(0, 4);
+    const olderYear = /^\d{4}$/.test(String(releaseYear)) && Number(releaseYear) < Number(year) ? releaseYear : "";
     // Keep the normal GOTY cover, blurred artwork, panel and title styling.
     // Public picks have no collection metadata, completion data or KPI panels.
     return `<div class="goty-export-item" style="grid-column:${index % 4 + 1};grid-row:${Math.floor(index / 4) + 1};${index >= 4 ? `transform:translateX(${(4 - lastRowCount) * 225.5}px)` : rows.length < 4 ? `transform:translateX(${(4 - columns) * 225.5}px)` : ""}">
@@ -54,7 +60,10 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl }) {
       <article class="goty-export-card">
         ${cover ? `<img class="goty-export-card-bg" src="${escape(cover)}" alt="">` : ""}
         <div class="goty-export-cover-wrap">${cover ? `<img class="goty-export-cover" src="${escape(cover)}" alt="">` : '<span class="goty-export-cover goty-export-cover-fallback"></span>'}</div>
-        <div class="goty-export-info"><h2>${escape(row.game.title)}</h2></div>
+        <div class="goty-export-info"><h2>${escape(game.title)}</h2>${studio ? `<p>${escape(studio)}</p>` : ""}
+          ${tags.length ? `<div class="goty-export-pills goty-export-tag-pills">${tags.map(tag => `<span class="goty-export-pill goty-export-tag">${escape(tag)}</span>`).join("")}</div>` : ""}
+        </div>
+        ${olderYear ? `<div class="goty-export-card-meta"><span class="goty-export-release-year">${escape(olderYear)}</span></div>` : ""}
       </article>
     </div>`;
   }).join("");
@@ -62,14 +71,16 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl }) {
     missing: rows.some((row, index) => row.game.cover && !covers[index]),
     markup: `<!doctype html><html><head><base href="${escape(location.origin)}/"><link rel="stylesheet" href="/styles.css"><style>
       html,body{margin:0;width:1920px;height:1080px;overflow:hidden} ${css}
-      .goty-export-head h1{max-width:none;width:1600px}
-      .goty-export-grid{margin-top:24px}
-      .goty-export-info{align-self:center}
+      .goty-export-head{min-height:120px}
+      .goty-export-head h1{max-width:none;width:1600px;font-size:${theme.accentFont === "mata" ? 46 : theme.accentFont === "michroma" ? 64 : 84}px;line-height:1.05;top:52px;white-space:nowrap}
+      .goty-export-grid{margin-top:0}
+      .goty-export-poster footer{max-width:1796px}
+      .goty-export-poster footer span{overflow-wrap:anywhere;white-space:normal}
     </style></head><body><div class="goty-export-poster">
       <img class="goty-export-logo" src="${escape(logo)}" alt="">
-      <header class="goty-export-head"><h1><span>My Games of</span><br><span>the Year ${escape(year)}</span></h1></header>
+      <header class="goty-export-head"><h1>My Games of the Year ${escape(year)}</h1></header>
       <main class="goty-export-grid">${cards}</main>
-      <footer><span>Gamelist</span></footer>
+      <footer><span>Generated with:</span><span>${escape(new URL("/goty", location.origin).href)}</span></footer>
     </div></body></html>`,
   };
 }
@@ -79,6 +90,9 @@ export async function waitForPublicPoster(frame, markup) {
   const doc = frame.contentDocument;
   await doc.fonts.ready;
   await Promise.all([...doc.images].map(image => image.decode().catch(() => {})));
+  const title = doc.querySelector(".goty-export-head h1");
+  let titleSize = Number.parseFloat(getComputedStyle(title).fontSize);
+  while (title.scrollWidth > title.clientWidth + 1 && titleSize > 28) title.style.fontSize = `${--titleSize}px`;
   return doc.querySelector(".goty-export-poster");
 }
 

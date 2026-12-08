@@ -18,29 +18,28 @@
   <header class="goty-nav"><a class="brand" href="/"><img class="brand-mark" src="/assets/branding/Icon.png" width="34" height="34" alt=""><span>Gamelist</span></a><a class="ghost-button goty-host-button" href="https://github.com/ShabiiEXE/Gamelist#readme" target="_blank" rel="noopener noreferrer">Host your Gamelist <span aria-hidden="true">↗</span></a></header>
   <main class="goty-shell">
     <section class="goty-intro">
-      <p class="goty-eyebrow">YOUR YEAR. YOUR PICKS.</p>
-      <h1>My Games of the Year <span id="headingYear"></span></h1>
-      <p>Celebrate the games that stayed with you. Pick your favorites, choose a theme, and share your year in games.</p>
-      <span class="goty-note">No account needed · Saved on this device · Free PNG download</span>
+      <div class="goty-intro-copy">
+        <h1>My Games of the Year <span id="headingYear"></span></h1>
+        <p>Celebrate the games that stayed with you. Pick your favorites and share your year in games.</p>
+      </div>
+      <div class="goty-hero-art" id="heroArt" aria-hidden="true" hidden><div class="goty-hero-stage"><div class="goty-hero-ring" id="heroRing"></div></div></div>
     </section>
-    <section class="goty-controls glass" aria-label="Customize your image">
-      <label>Year<select id="year" aria-label="Year"></select></label>
-      <label>Theme<select id="theme" aria-label="Theme"><option value="default">Default</option></select></label>
-      <button class="primary-button" type="button" id="download" disabled>Download PNG ↓</button>
+    <section class="goty-controls glass" aria-label="Share your picks">
+      <div class="goty-theme-field">
+        <span id="themeLabel">Image theme</span>
+        <div class="platform-logo-select" id="themeControl">
+          <button class="platform-logo-button" id="themeTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="themeMenu" aria-labelledby="themeLabel themeValue"><span class="platform-logo-choice platform-generic"><span class="platform-logo-choice-label" id="themeValue">Default</span></span></button>
+          <div class="platform-logo-menu" id="themeMenu" role="listbox" aria-labelledby="themeLabel"></div>
+        </div>
+      </div>
+      <button class="primary-button" type="button" id="download" disabled><svg class="download-icon" viewBox="0 0 24 24" aria-hidden="true" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v13.5"></path><path d="M6.5 10.5l5.5 5.5 5.5-5.5"></path><path d="M4.5 20.5h15"></path></svg><span>Share your picks</span></button>
     </section>
-    <div class="goty-workspace">
-      <section class="goty-picks-panel" aria-labelledby="picksHeading">
-        <div class="goty-panel-head"><h2 id="picksHeading">Make your picks</h2><span id="pickCount">0 / 7</span></div>
-        <p class="goty-help">Start with Game Awards nominees, or search for any game you played. Every category is optional.</p>
-        <div id="picks" class="goty-pick-list"></div>
-        <button id="reset" type="button" class="ghost-button">Clear this year’s picks</button>
-      </section>
-      <section class="goty-preview-panel" aria-label="Your downloadable image">
-        <div class="goty-panel-head"><h2>Your image</h2><span>1920 × 1080 PNG</span></div>
-        <div class="goty-poster-preview"><iframe id="poster" title="Preview of your games of the year image" sandbox="allow-same-origin"></iframe></div>
-        <p id="status" role="status" aria-live="polite">Choose a category to start your image.</p>
-      </section>
-    </div>
+    <section class="goty-section" aria-labelledby="picksHeading">
+      <div class="column-head goty-picks-heading"><h2 id="picksHeading">Make your picks</h2><span id="pickCount">0 / 7</span></div>
+      <p class="goty-help">Start with Game Awards nominees, or search for any game you played. Every category is optional.</p>
+      <div id="picks" class="goty-grid" style="--goty-card-count:7;--goty-wrapped-columns:3;--goty-bottom-start:3"></div>
+      <div class="goty-picks-actions"><button id="reset" type="button" class="ghost-button">Clear this year’s picks</button><p id="status" role="status" aria-live="polite">Choose a category to start your image.</p></div>
+    </section>
     <div class="goty-footer">
       <footer class="site-footer" aria-label="Site information">
         <button id="footerVersion" type="button" title="Refresh page">Version -</button>
@@ -50,12 +49,12 @@
       <p class="goty-igdb-credit">Game data and artwork from <a href="https://www.igdb.com/" target="_blank" rel="noopener noreferrer">IGDB</a></p>
     </div>
   </main>
-  <dialog id="picker" class="goty-search-dialog">
+  <dialog id="picker" class="goty-search-dialog"><div class="goty-search-content glass">
     <div class="goty-search-head"><h2 id="pickerTitle">Choose a game</h2><button id="closePicker" class="icon-button" type="button" aria-label="Close game picker">×</button></div>
     <label class="goty-search-label">Search IGDB<input id="search" type="search" maxlength="100" placeholder="Search any game…" autocomplete="off"></label>
     <p id="suggestionNote" class="goty-help"></p>
     <p id="searchStatus" role="status" aria-live="polite"></p>
     <div id="results" class="goty-results"></div>
-  </dialog>
+  </div></dialog>
 </body>
 </html>
