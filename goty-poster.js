@@ -35,6 +35,8 @@ async function tintLogo(src, color) {
 export async function publicGotyPoster({ year, rows, settings, coverUrl, interactive = false, controlColor }) {
   if (rows.length > 8) throw new Error("Choose up to 8 categories for your image.");
   const theme = resolveSiteTheme(settings);
+  const createdAt = new Date();
+  const createdDate = new Intl.DateTimeFormat("en-GB", { day:"2-digit", month:"short", year:"numeric", timeZone:"Europe/Madrid" }).format(createdAt);
   const main = theme.mainColor;
   const controls = /^#[0-9a-f]{6}$/i.test(controlColor || "") ? controlColor : main;
   const accent = theme.accentColor;
@@ -93,13 +95,15 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       .goty-export-removable .goty-export-category{padding-right:44px;box-sizing:border-box}
       .goty-export-remove{position:absolute;right:0;top:2px;z-index:5;box-sizing:border-box;display:grid;place-items:center;flex:0 0 32px;width:32px;min-width:32px;max-width:32px;height:32px;min-height:32px;max-height:32px;aspect-ratio:1;padding:0;line-height:1;font-size:24px;color:${theme.mode === "light" ? "#151925" : "#f6f7fb"};background:${theme.mode === "light" ? "#e8edf5" : "#161619"}}
       .goty-export-remove:is(:hover,:focus-visible){background:${controls};color:#fff}
-      .goty-export-poster footer{max-width:1796px}
+      .goty-export-poster footer{right:62px;max-width:1796px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+      .goty-export-credit{display:grid;gap:6px;min-width:0}
+      .goty-export-date{flex:none;white-space:nowrap}
       .goty-export-poster footer span{overflow-wrap:anywhere;white-space:normal}
     </style></head><body><div class="goty-export-poster">
       <img class="goty-export-logo" src="${escape(logo)}" alt="">
       <header class="goty-export-head"><h1>My Games of the Year ${escape(year)}</h1></header>
       <main class="goty-export-grid">${cardRows}</main>
-      <footer><span>Created with</span><span>${escape(location.host + "/goty")}</span></footer>
+      <footer><div class="goty-export-credit"><span>Created with</span><span>${escape(location.host + "/goty")}</span></div><time class="goty-export-date" datetime="${escape(createdAt.toISOString())}">${escape(createdDate)}</time></footer>
     </div></body></html>`,
   };
 }

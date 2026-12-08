@@ -142,11 +142,12 @@ try {
   await waitSections(8); await preview.locator('[data-choose="award-direction"]').click(); await page.getByRole("button", { name: /Direction nominee/ }).click();
   await waitSections(8); await preview.locator('[data-choose="disappointment"]').click(); await page.locator("#search").fill("Award GOTY 2"); await page.getByRole("button", { name: /Award GOTY 2/ }).click();
   await page.waitForFunction(() => ![...document.querySelectorAll("#heroRing img")].some(image => image.src.includes("nominee-2")));
-  await page.evaluate(() => { const original = window.htmlToImage.toPng; window.htmlToImage.toPng = async (node, options) => { window.lastExport = { text: node.innerText, sections: node.querySelectorAll(".goty-export-card").length, removeButtons: node.querySelectorAll("[data-remove-category]").length, title: node.querySelector("h1").textContent }; return original(node, options); }; });
+  await page.evaluate(() => { const original = window.htmlToImage.toPng; window.htmlToImage.toPng = async (node, options) => { window.lastExport = { text: node.innerText, sections: node.querySelectorAll(".goty-export-card").length, removeButtons: node.querySelectorAll("[data-remove-category]").length, title: node.querySelector("h1").textContent, createdDate: node.querySelector(".goty-export-date").textContent, dateOnRight: node.querySelector(".goty-export-date").getBoundingClientRect().left > node.querySelector(".goty-export-credit").getBoundingClientRect().right }; return original(node, options); }; });
   assert.equal(await page.locator("#shareMenu").count(), 0);
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#download").click()]); assert.equal(await download.failure(), null);
   const png = await readFile(await download.path()); assert.equal(png.readUInt32BE(16), 1920); assert.equal(png.readUInt32BE(20), 1080);
   const output = await page.evaluate(() => window.lastExport);
+  assert.match(output.createdDate, /^\d{2} [A-Z][a-z]{2} \d{4}$/); assert.equal(output.dateOnRight, true);
   assert.equal(output.title, "My Games of the Year 2026"); assert.equal(output.removeButtons, 0); assert.ok(output.sections <= 8);
   assert.match(output.text, /My custom pick/); assert.match(output.text, /Example Studio \/ Example Publisher/); assert.match(output.text, /2020/); assert.match(output.text, /Created with/); assert.ok(output.text.includes(origin.replace(/^https?:\/\//, "") + "/goty"));
   await page.reload(); await waitSections(8); assert.equal(await preview.locator('[data-choose="singleplayer"]').count(), 0);
