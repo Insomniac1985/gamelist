@@ -39,10 +39,10 @@
 .goty-category-choice { display:grid; grid-template-rows:auto 1fr auto; gap:8px; width:100%; min-width:0; padding:0; border:0; background:transparent; color:var(--text); font:inherit; text-align:center; }
 .goty-category-choice .goty-cover { height:auto; aspect-ratio:3/4; }
 .goty-category-choice .goty-empty-cover { display:grid; place-items:center; min-height:0; }
-.goty-category-choice .goty-empty-cover { background:#303033; opacity:1; filter:none; }
+.goty-category-choice .goty-empty-cover { background:rgba(0,0,0,.5); opacity:1; filter:none; }
 .goty-empty-cover > span { color:#fff; font-size:40px; }
-.goty-add-card { align-items:center; }
-.goty-add-card .goty-empty-cover { background:rgba(0,0,0,.5); }
+.goty-add-card { align-items:center; border:0; background:none; box-shadow:none; }
+.goty-add-card .goty-empty-cover { background:none; border:0; box-shadow:none; }
 .goty-add-card .goty-category-choice { display:block; }
 .goty-empty-cover .goty-add-content { display:flex; flex-direction:column; align-items:center; gap:8px; color:#fff; font-size:12px; font-weight:700; }
 .goty-add-plus { font-size:40px; line-height:1; }
