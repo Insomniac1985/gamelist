@@ -176,8 +176,6 @@ async function loadResults(query) {
   }
 }
 
-$("#reset").addEventListener("click", () => { years[year] = {}; save(); render(); });
-
 $("#download").addEventListener("click", async () => {
   if (downloading || !selected().length) return;
   const button = $("#download");

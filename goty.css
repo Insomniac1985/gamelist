@@ -32,7 +32,8 @@
 .goty-category-choice .goty-empty-cover { display:grid; place-items:center; min-height:0; }
 .goty-empty-cover > span { color:var(--accent); font-size:40px; }
 .goty-pick-title { display:block; min-height:2.8em; padding:4px; font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
-.goty-public-card .goty-remove { position:absolute; top:48px; right:14px; z-index:2; }
+.goty-public-card .goty-remove { position:absolute; top:48px; right:14px; z-index:2; color:#fff; background:rgba(12,13,18,.92); border:1px solid rgba(255,255,255,.8); box-shadow:0 2px 8px #0008; font-size:24px; font-weight:900; }
+.goty-public-card .goty-remove:hover,.goty-public-card .goty-remove:focus-visible { color:#fff; background:#9e1836; border-color:#fff; outline:2px solid #fff; outline-offset:2px; }
 .goty-picks-actions { display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-top:20px; }
 #status { flex:1; color:var(--muted); font-size:12px; line-height:1.7; margin:0; }
 .goty-export-frame { position:fixed; left:-10000px; top:0; width:1920px; height:1080px; border:0; pointer-events:none; }
