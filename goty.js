@@ -80,7 +80,7 @@ function applyTheme() {
   setSoundsDisabled(site.disableSounds === true);
   renderSoundToggle();
   if (!site.defaultOwner) $(".brand span").textContent = "Gamelist";
-  document.title = "Your games of the year";
+  document.title = `My GOTYs ${year}`;
 }
 
 function renderSoundToggle() {

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ff0039">
   <meta name="description" content="Pick your games of the year, choose a theme, and download your own GOTY image. No account needed.">
-  <title>Your games of the year</title>
+  <title>My GOTYs</title>
   <link rel="icon" href="/assets/branding/Icon.png">
   <style>.goty-loading body{visibility:hidden}</style>
   <script>window.gotySiteReady=fetch("/api/sync",{signal:AbortSignal.timeout(5000)}).then(response=>response.ok?response.json():null).catch(()=>null);setTimeout(()=>document.documentElement.classList.remove("goty-loading"),8000);</script>
