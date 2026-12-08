@@ -42,6 +42,7 @@
 .goty-category-choice .goty-empty-cover { background:#303033; opacity:1; filter:none; }
 .goty-empty-cover > span { color:#fff; font-size:40px; }
 .goty-add-card { align-items:center; }
+.goty-add-card .goty-empty-cover { background:rgba(0,0,0,.5); }
 .goty-add-card .goty-category-choice { display:block; }
 .goty-empty-cover .goty-add-content { display:flex; flex-direction:column; align-items:center; gap:8px; color:#fff; font-size:12px; font-weight:700; }
 .goty-add-plus { font-size:40px; line-height:1; }
