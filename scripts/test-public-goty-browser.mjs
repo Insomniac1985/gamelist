@@ -90,6 +90,8 @@ try {
   // Add an award category, reach the limit, then delete a section in the mockup.
   await openCategoryList();
   assert.equal(await page.locator('[data-category-option="fun"]').isDisabled(), true);
+  const categoryBoxes = await page.locator("#categoryOptions > button").evaluateAll(nodes => nodes.slice(0,4).map(el => { const r=el.getBoundingClientRect(); return {x:r.x,y:r.y}; }));
+  assert.ok(categoryBoxes[0].x < categoryBoxes[1].x && categoryBoxes[1].x < categoryBoxes[2].x && Math.abs(categoryBoxes[0].y-categoryBoxes[2].y)<1 && categoryBoxes[3].y>categoryBoxes[0].y, "Category options have three columns on desktop");
   assert.equal(await page.locator('[data-category-option="award-direction"]').count(), 1);
   await page.locator('[data-category-option="award-direction"]').click();
   assert.equal(await page.locator("#categoryCount").textContent(), "8 / 8 categories");
