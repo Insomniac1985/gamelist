@@ -22,7 +22,7 @@ try {
     if (url.pathname === "/api/cover") return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><path fill="#abcdef" d="M0 0h300v400H0z"/></svg>' });
     if (url.pathname !== "/api/goty") return route.abort();
     const query = url.searchParams.get("q") || "";
-    if (!query && url.searchParams.get("category") === "fun") return route.fulfill({ json: { results: awardGames } });
+    if (!query && url.searchParams.get("category") === "fun") return route.fulfill({ json: { results: [...awardGames, awardGames[0], { ...awardGames[0], id: "igdb:100" }] } });
     const result = awardGames.find(game => game.title === query) || { ...metadata, id: `igdb:${query || "direction"}`, title: query || "Direction nominee", cover: "https://images.igdb.com/igdb/image/upload/t_cover_big/fixture.jpg" };
     return route.fulfill({ json: { results: [result] } });
   });
@@ -31,8 +31,8 @@ try {
   const waitSections = async count => { await preview.locator("[data-choose]").nth(count - 1).waitFor(); await page.waitForFunction(count => document.querySelector("#pickingPoster").contentDocument?.querySelectorAll("[data-choose]").length === count, count); };
   await page.waitForFunction(() => document.documentElement.classList.contains("theme-font-antique"));
   await waitSections(7);
-  assert.equal(await page.title(), "Your games of the year"); assert.equal(await page.locator("h1").innerText(), "Your games of the year");
-  assert.equal(await page.locator("#picksHeading").innerText(), "Your games of the year 2026");
+  assert.equal(await page.title(), "Your games of the year"); assert.equal(await page.locator("h1").innerText(), "Your games of the year 2026");
+  assert.equal(await page.locator("#picksHeading").innerText(), "Make your picks");
   assert.match(await page.locator("#picksHeading").evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
   assert.equal(await preview.locator('[data-remove-category="fun"]').count(), 0);
   assert.equal(await page.locator("#pickCount").textContent(), "0 / 8"); assert.equal(await page.locator("#download").isDisabled(), true);
@@ -50,9 +50,22 @@ try {
   assert.equal(await page.evaluate(() => sessionStorage.getItem("gamelist:sounds-muted")), "true");
   await page.locator("#localSoundToggle").click(); assert.equal(await page.locator("#localSoundToggle").getAttribute("aria-pressed"), "true");
   await page.evaluate(async () => { const sound = await import("/card-hover-sound.js"); window.soundEvents = []; sound.subscribeSoundDiagnostics(event => window.soundEvents.push(event.type)); });
-  await page.waitForFunction(() => document.querySelectorAll("#heroRing img").length === 6 && [...document.querySelectorAll("#heroRing img")].every(img => img.naturalWidth > 0));
+  await page.waitForFunction(() => document.querySelectorAll("#heroRing img").length === 5 && [...document.querySelectorAll("#heroRing img")].every(img => img.naturalWidth > 0));
   const hero = await page.locator("#heroArt").boundingBox(); assert.ok(hero.width >= 500 && hero.height >= 320);
   assert.equal(await page.locator(".goty-hero-trophy svg").count(), 1);
+  assert.equal(await page.locator(".goty-hero-trophy").evaluate(el => getComputedStyle(el).color), "rgb(255, 233, 133)");
+  const sources = await page.locator("#heroRing img").evaluateAll(images => images.map(img => img.src));
+  assert.equal(new Set(sources).size, sources.length);
+  assert.match(await page.locator("h1").evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
+  assert.equal(await page.locator("html").evaluate(el => el.classList.contains("goty-loading")), false);
+  const footer = await page.evaluate(() => { const main = getComputedStyle(document.querySelector(".site-footer")), credit = getComputedStyle(document.querySelector(".goty-igdb-credit")), link = getComputedStyle(document.querySelector(".goty-igdb-credit a")); return { weight: main.fontWeight === credit.fontWeight, color: credit.color === link.color, gap: parseFloat(credit.marginTop) }; });
+  assert.deepEqual(footer, { weight: true, color: true, gap: 4 });
+  assert.equal((await page.locator(".goty-host-button").boundingBox()).height, (await page.locator("#localSoundToggle").boundingBox()).height);
+  await preview.locator("[data-choose]").first().scrollIntoViewIfNeeded();
+  await preview.locator("[data-choose]").first().hover();
+  const scrollBefore = await page.evaluate(() => scrollY); await page.mouse.wheel(0, 100);
+  await page.waitForFunction(before => scrollY > before, scrollBefore);
+  assert.equal(await preview.locator(".goty-export-card").first().evaluate(el => getComputedStyle(el).borderTopWidth), "2px");
   assert.equal(await page.locator("#heroRing").evaluate(el => getComputedStyle(el).animationIterationCount), "infinite");
   assert.ok((await page.locator("#heroRing img").evaluateAll(images => images.map(img => img.src))).every(src => src.includes("nominee-") && !src.includes("nominee-6")), "Hero uses award nominees and excludes the host's disappointment");
   const pageStyle = await page.locator(".backdrop").evaluate(el => getComputedStyle(el).backgroundImage);
@@ -60,19 +73,24 @@ try {
   await page.waitForFunction(() => { const frame = document.querySelector("#pickingPoster"); const title = frame.contentDocument?.querySelector("h1"); return title && getComputedStyle(title).backgroundImage.includes("103, 58, 183"); });
   await page.locator("#themeTrigger").click(); await page.getByRole("option", { name: "GameAwards 2026", exact: true }).click();
   assert.equal(await page.locator(".backdrop").evaluate(el => getComputedStyle(el).backgroundImage), pageStyle);
+  const openCategoryList = async () => {
+    if (await page.locator("#mobilePicks").isVisible()) await page.locator("#mobilePicks [data-add-category]").click();
+    else await preview.locator("[data-add-category]").click();
+  };
   // Add an award category, reach the limit, then delete a section in the mockup.
-  await page.locator("#addCategories").click();
+  await openCategoryList();
   assert.equal(await page.locator('[data-category-option="fun"]').isDisabled(), true);
   assert.equal(await page.locator('[data-category-option="award-direction"]').count(), 1);
-  await page.locator('[data-category-option="award-direction"]').check();
+  await page.locator('[data-category-option="award-direction"]').click();
   assert.equal(await page.locator("#categoryCount").textContent(), "8 / 8 categories");
   assert.ok(await page.evaluate(() => window.soundEvents.includes("click")), "Main-page SFX is played by public controls");
   assert.equal(await page.locator("#otherCategory").isDisabled(), true);
   assert.equal(await page.locator('[data-category-option="award-art"]').isDisabled(), true);
   await page.locator("#closeCategories").click(); await waitSections(8);
   await preview.locator('[data-remove-category="singleplayer"]').click(); await waitSections(7);
-  await page.locator("#addCategories").click();
-  for (const key of ["multiplayer", "indie", "soundtrack"]) await page.locator(`[data-category-option="${key}"]`).uncheck();
+  let sectionCount = 7;
+  for (const key of ["multiplayer", "indie", "soundtrack"]) { await preview.locator(`[data-remove-category="${key}"]`).click(); await waitSections(--sectionCount); }
+  await openCategoryList();
   const addCustom = async title => {
     await page.locator("#otherCategory").click(); await page.locator("#customCategoryTitle").fill(title); await page.locator("#customCategoryForm button[type=submit]").click(); await page.locator("#customCategoryDialog").waitFor({ state: "hidden" });
   };
@@ -81,25 +99,37 @@ try {
   assert.match(await page.locator("#customCategoryError").textContent(), /already exists/); await page.locator("#closeCustomCategory").click();
   await addCustom("Best friends <&>"); await addCustom("Best ending");
   assert.equal(await page.locator("#customCategoryCount").textContent(), "3 / 3 custom categories"); assert.equal(await page.locator("#otherCategory").isDisabled(), true);
-  await page.locator('[data-category-option="award-art"]').check(); await page.locator("#closeCategories").click(); await waitSections(8);
+  await page.locator('[data-category-option="award-art"]').click(); await page.locator("#closeCategories").click(); await waitSections(8);
   const customKey = await page.evaluate(() => JSON.parse(localStorage.getItem("gamelist:public-goty:v1")).categoryStates["2026"].custom[0].key);
   await preview.locator(`[data-choose="${customKey}"]`).click(); await page.locator("#search").fill("My custom pick"); await page.getByRole("button", { name: /My custom pick/ }).click();
   assert.equal(await page.locator("#download").isDisabled(), true, "Most fun must have a game before sharing");
-  await waitSections(8); await preview.locator('[data-choose="fun"]').click(); await page.getByRole("button", { name: /Award GOTY 1/ }).click();
+  await waitSections(8); await preview.locator('[data-choose="fun"]').click(); await page.getByRole("button", { name: /Award GOTY 1/ }).first().click();
   assert.equal(await page.locator("#download").isDisabled(), false);
   assert.equal(await page.locator("#status").textContent(), "");
   await waitSections(8); await preview.locator('[data-choose="award-direction"]').click(); await page.getByRole("button", { name: /Direction nominee/ }).click();
   await waitSections(8); await preview.locator('[data-choose="disappointment"]').click(); await page.locator("#search").fill("Award GOTY 2"); await page.getByRole("button", { name: /Award GOTY 2/ }).click();
   await page.waitForFunction(() => ![...document.querySelectorAll("#heroRing img")].some(image => image.src.includes("nominee-2")));
   await page.evaluate(() => { const original = window.htmlToImage.toPng; window.htmlToImage.toPng = async (node, options) => { window.lastExport = { text: node.innerText, sections: node.querySelectorAll(".goty-export-card").length, removeButtons: node.querySelectorAll("[data-remove-category]").length, title: node.querySelector("h1").textContent }; return original(node, options); }; });
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#download").click()]); assert.equal(await download.failure(), null);
+  await page.locator("#download").hover();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Download image", exact: true }).click()]); assert.equal(await download.failure(), null);
   const png = await readFile(await download.path()); assert.equal(png.readUInt32BE(16), 1920); assert.equal(png.readUInt32BE(20), 1080);
   const output = await page.evaluate(() => window.lastExport);
   assert.equal(output.title, "My Games of the Year 2026"); assert.equal(output.removeButtons, 0); assert.ok(output.sections <= 8);
   assert.match(output.text, /My custom pick/); assert.match(output.text, /Example Studio \/ Example Publisher/); assert.match(output.text, /2020/); assert.match(output.text, /Generated with:/); assert.ok(output.text.includes(origin.replace(/^https?:\/\//, "") + "/goty"));
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { write: async items => { const blob = await items[0].getType("image/png"); window.copiedImage = { type: blob.type, size: blob.size }; } } });
+    Object.defineProperty(navigator, "share", { configurable: true, value: async data => { window.sharedImage = { title: data.title, type: data.files[0].type, size: data.files[0].size }; } });
+  });
+  await page.locator("#download").hover(); await page.getByRole("menuitem", { name: "Copy image", exact: true }).click();
+  await page.waitForFunction(() => window.copiedImage?.size > 0);
+  assert.equal(await page.evaluate(() => window.copiedImage.type), "image/png");
+  await page.locator("#status").filter({ hasText: "Your image has been copied." }).waitFor();
+  await page.mouse.move(0, 0); await page.locator("#download").hover(); await page.getByRole("menuitem", { name: "Share image…", exact: true }).click();
+  await page.waitForFunction(() => window.sharedImage?.size > 0);
+  assert.equal(await page.evaluate(() => window.sharedImage.title), "My Games of the Year 2026");
   await page.reload(); await waitSections(8); assert.equal(await preview.locator('[data-choose="singleplayer"]').count(), 0);
   assert.equal(await page.locator("#download").isDisabled(), false);
-  await page.locator("#addCategories").click(); assert.equal(await page.locator("#customCategoryCount").textContent(), "3 / 3 custom categories"); await page.locator("#closeCategories").click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("gamelist:public-goty:v1")).categoryStates["2026"].custom.length), 3);
   // Mobile swaps the mockup for a real two-column grid with the same state.
   for (const width of [320, 390, 689]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -110,12 +140,17 @@ try {
     const overflow = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth, nodes: [...document.body.querySelectorAll("*")].filter(node => node.getBoundingClientRect().right > innerWidth + 1).map(node => ({ tag: node.id || node.className || node.tagName, text: node.textContent.slice(0, 60), parent: node.parentElement.className, right: node.getBoundingClientRect().right })).slice(0, 10) }));
     assert.ok(overflow.width <= width, JSON.stringify(overflow));
     assert.equal(await page.locator('#mobilePicks [data-remove-category="fun"]').count(), 0);
+    assert.equal(await page.locator(".goty-host-button span").isVisible(), false);
+    assert.equal((await page.locator(".goty-host-button").boundingBox()).width, 42);
+    await page.locator("#download").click();
+    await page.getByRole("menuitem", { name: "Download image", exact: true }).waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
   }
   await page.locator('#mobilePicks [data-pick="fun"]').click(); await page.locator("#closePicker").click();
-  await page.locator('#mobilePicks [data-remove-category="award-art"]').click(); assert.equal(await page.locator("#mobilePicks > .goty-card").count(), 7);
+  await page.locator('#mobilePicks [data-remove-category="award-art"]').click(); assert.equal(await page.locator("#mobilePicks [data-pick]").count(), 7);
   const removableCustom = await page.evaluate(() => JSON.parse(localStorage.getItem("gamelist:public-goty:v1")).categoryStates["2026"].custom[2].key);
   await page.locator(`#mobilePicks [data-remove-category="${removableCustom}"]`).click();
-  await page.locator("#addCategories").click(); assert.equal(await page.locator("#customCategoryCount").textContent(), "2 / 3 custom categories");
+  await openCategoryList(); assert.equal(await page.locator("#customCategoryCount").textContent(), "2 / 3 custom categories");
   assert.equal(await page.locator("#otherCategory").isDisabled(), false); await addCustom("Best ending again"); await page.locator("#closeCategories").click();
   await page.setViewportSize({ width: 1440, height: 1000 }); await waitSections(7);
   assert.equal(await page.locator("#mobilePicks").isVisible(), false);

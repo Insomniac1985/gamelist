@@ -43,7 +43,6 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
   const logoSource = await inlineImage(theme.icon || "/assets/branding/Icon.png") || await inlineImage("/assets/branding/Icon.png");
   const logo = theme.gotyYearTheme ? await tintLogo(logoSource, main) : logoSource;
   const covers = await Promise.all(rows.map(row => row.game ? inlineImage(coverUrl(row.game)) : ""));
-  const topCount = Math.ceil(rows.length / 2);
   const css = gameOfTheYearExportCss({ theme, main, accent, gradient: theme.gradient ? theme.gradientColor : main, bg: background, glowPrimary: sourceColor(theme.glowPrimary), glowSecondary: sourceColor(theme.glowSecondary) });
   const cards = rows.map((row, index) => {
     const cover = covers[index];
@@ -68,6 +67,8 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       ${interactive && row.key !== "fun" ? `<button type="button" class="icon-button goty-export-remove" data-remove-category="${escape(row.key)}" data-sound-action="delete" aria-label="Remove ${escape(row.label)} category">×</button>` : ""}
     </div>`;
   });
+  if (interactive && rows.length < 8) cards.push(`<div class="goty-export-item"><strong class="goty-export-category">ADD CATEGORY</strong><button class="goty-export-card goty-export-add-section" type="button" data-add-category aria-label="Add categories"><span aria-hidden="true">+</span></button></div>`);
+  const topCount = Math.ceil(cards.length / 2);
   const cardRows = [cards.slice(0, topCount), cards.slice(topCount)].filter(items => items.length).map(items => `<div class="goty-export-row">${items.join("")}</div>`).join("");
   return {
     missing: rows.some((row, index) => row.game?.cover && !covers[index]),
@@ -80,6 +81,8 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       .goty-export-item{width:435px;height:346px;flex:0 0 435px}
       .goty-export-item{position:relative}
       .goty-export-card[role=button]{cursor:pointer}
+      .goty-export-card{border-width:2px}
+      .goty-export-add-section{display:flex;align-items:center;justify-content:center;width:435px;height:304px;color:${main};font:700 72px/1 monospace;cursor:pointer}
       .goty-export-card[role=button]:focus-visible{outline:3px solid ${main};outline-offset:3px}
       .goty-export-card[role=button]:hover{border-color:${main}}
       .goty-export-cover-fallback{position:relative}
@@ -121,4 +124,10 @@ export async function downloadPublicPoster(frame, filename) {
   const poster = frame.contentDocument.querySelector(".goty-export-poster");
   const url = await window.htmlToImage.toPng(poster, { width: 1920, height: 1080, pixelRatio: 1, cacheBust: false });
   const link = document.createElement("a"); link.href = url; link.download = filename; document.body.append(link); link.click(); link.remove();
+}
+
+export async function publicPosterPngBlob(frame) {
+  const poster = frame.contentDocument.querySelector(".goty-export-poster");
+  const url = await window.htmlToImage.toPng(poster, { width: 1920, height: 1080, pixelRatio: 1, cacheBust: false });
+  return (await fetch(url)).blob();
 }

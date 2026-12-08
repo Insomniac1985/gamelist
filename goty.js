@@ -1,6 +1,6 @@
 import { applySiteTheme, normalizeThemeSettings } from "./theme-system.js";
 import { AWARD_NOMINEES } from "./goty-data.js";
-import { publicGotyPoster, waitForPublicPoster, downloadPublicPoster } from "./goty-poster.js";
+import { publicGotyPoster, waitForPublicPoster, publicPosterPngBlob } from "./goty-poster.js";
 import { normalizeCategoryState, categoryCatalog, activeCategories, cleanCategoryTitle, MAX_GOTY_CATEGORIES, MAX_CUSTOM_CATEGORIES } from "./goty-category-state.js";
 import { gotyYearForDate, gotyThemeForYear, normalizeGotyYearThemes } from "./goty-theme.js";
 import { bindCardHoverSounds, setSoundsDisabled, setSessionSoundsEnabled, getSoundStatus } from "./card-hover-sound.js";
@@ -24,6 +24,9 @@ let searchTimer;
 let searchController;
 let searchGeneration = 0;
 let downloading = false;
+let shareRevision = 0;
+let cachedShare = null;
+let shareCloseTimer;
 let soundIconsReady = false;
 let heroGames = [];
 let hostDisappointment = null;
@@ -113,7 +116,9 @@ loadSvgAssets().then(() => { soundIconsReady = true; renderSoundToggle(); }).cat
 $("#localSoundToggle").addEventListener("click", () => { setSessionSoundsEnabled(getSoundStatus().disabled); renderSoundToggle(); });
 
 function render() {
-  $("#picksHeading").textContent = `Your games of the year ${year}`;
+  $("#headingYear").textContent = year;
+  $("#picksHeading").textContent = "Make your picks";
+  shareRevision++; cachedShare = null; closeShareMenu();
   $("#pickCount").textContent = `${selected().length} / ${MAX_GOTY_CATEGORIES}`;
   $("#download").disabled = downloading || !canShare();
   $("#status").textContent = canShare() ? "" : "Pick your most fun game to share your image.";
@@ -121,7 +126,7 @@ function render() {
   $("#mobilePicks").innerHTML = activeCategories(categoryState).map(([key, label]) => {
     const game = picks()[key]; const cover = game && coverUrl(game);
     return `<article class="goty-card goty-mobile-card"><button class="goty-category-choice" type="button" data-pick="${html(key)}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}"><span class="goty-category">${html(label)}</span><span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span><strong class="goty-pick-title">${html(game?.title || "Choose your pick")}</strong></button>${key !== "fun" ? `<button class="icon-button goty-remove" type="button" data-remove-category="${html(key)}" aria-label="Remove ${html(label)} category" data-sound-action="delete">×</button>` : ""}</article>`;
-  }).join("");
+  }).join("") + (categoryState.active.length < MAX_GOTY_CATEGORIES ? '<article class="goty-card goty-mobile-card"><button class="goty-category-choice" type="button" data-add-category aria-label="Add categories"><span class="goty-category">ADD CATEGORY</span><span class="goty-cover goty-empty-cover"><span aria-hidden="true">+</span></span><strong class="goty-pick-title">Add a category</strong></button></article>' : "");
   const generation = ++previewGeneration;
   if (mobileLayout.matches) return;
   previewWork = previewWork.catch(() => {}).then(async () => {
@@ -137,6 +142,15 @@ function render() {
         card.addEventListener("keydown", event => { if (["Enter", " "].includes(event.key)) { event.preventDefault(); openPicker(card.dataset.choose); } });
       }
       for (const button of node.querySelectorAll("[data-remove-category]")) button.addEventListener("click", () => removeCategory(button.dataset.removeCategory));
+      for (const button of node.querySelectorAll("[data-add-category]")) button.addEventListener("click", openCategories);
+      node.ownerDocument.addEventListener("wheel", event => {
+        if (event.ctrlKey) return;
+        event.preventDefault();
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
+        window.scrollBy({ top: event.deltaY * unit, behavior: "instant" });
+        $("#pickingViewport").scrollBy({ left: event.deltaX * unit, behavior: "instant" });
+      }, { passive: false });
+      node.ownerDocument.addEventListener("pointerdown", () => { closeShareMenu(); closeThemeMenu(); }, { passive: true });
       bindCardHoverSounds(node.ownerDocument);
       resizePickingPoster();
     } catch { if (generation === previewGeneration) $("#status").textContent = "Could not prepare your image. Change a category to try again."; }
@@ -144,6 +158,7 @@ function render() {
 }
 mobileLayout.addEventListener("change", render);
 $("#mobilePicks").addEventListener("click", event => {
+  if (event.target.closest("[data-add-category]")) { openCategories(); return; }
   const remove = event.target.closest("[data-remove-category]");
   if (remove) { removeCategory(remove.dataset.removeCategory); return; }
   const pick = event.target.closest("[data-pick]"); if (pick) openPicker(pick.dataset.pick);
@@ -168,22 +183,22 @@ function renderCategoryOptions() {
   $("#categoryCount").textContent = `${categoryState.active.length} / ${MAX_GOTY_CATEGORIES} categories`;
   $("#customCategoryCount").textContent = `${categoryState.custom.length} / ${MAX_CUSTOM_CATEGORIES} custom categories`;
   $("#categoryOptions").innerHTML = categoryCatalog(categoryState).map(([key, label]) => {
-    const checked = categoryState.active.includes(key);
-    const disabled = key === "fun" || (!checked && categoryState.active.length >= MAX_GOTY_CATEGORIES);
-    return `<label class="check-filter toggle-check"><input type="checkbox" data-category-option="${html(key)}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""}><span>${html(label)}${key === "fun" ? " (required)" : ""}</span></label>`;
+    const selected = categoryState.active.includes(key);
+    const disabled = selected || categoryState.active.length >= MAX_GOTY_CATEGORIES;
+    return `<button type="button" class="ghost-button goty-category-option ${selected ? "is-selected" : ""}" data-category-option="${html(key)}" ${disabled ? "disabled" : ""}><span>${html(label)}</span>${selected ? '<small>Selected</small>' : ""}</button>`;
   }).join("");
   $("#otherCategory").disabled = categoryState.active.length >= MAX_GOTY_CATEGORIES || categoryState.custom.length >= MAX_CUSTOM_CATEGORIES;
 }
-$("#addCategories").addEventListener("click", () => { renderCategoryOptions(); $("#categoryDialog").showModal(); });
+function openCategories() { renderCategoryOptions(); $("#categoryDialog").showModal(); }
 $("#closeCategories").addEventListener("click", () => $("#categoryDialog").close());
-$("#categoryOptions").addEventListener("change", event => {
-  const input = event.target.closest("[data-category-option]");
-  if (!input) return;
-  const key = input.dataset.categoryOption;
-  if (!input.checked) { removeCategory(key); return; }
-  if (key !== "fun" && !categoryState.active.includes(key) && categoryState.active.length < MAX_GOTY_CATEGORIES) categoryState.active.push(key);
+$("#categoryOptions").addEventListener("click", event => {
+  const button = event.target.closest("[data-category-option]");
+  if (!button || button.disabled) return;
+  const key = button.dataset.categoryOption;
+  if (!categoryState.active.includes(key) && categoryState.active.length < MAX_GOTY_CATEGORIES) categoryState.active.push(key);
   save(); render(); renderCategoryOptions();
 });
+
 $("#otherCategory").addEventListener("click", () => { $("#customCategoryTitle").value = ""; $("#customCategoryError").textContent = ""; $("#customCategoryDialog").showModal(); $("#customCategoryTitle").focus(); });
 $("#closeCustomCategory").addEventListener("click", () => $("#customCategoryDialog").close());
 $("#customCategoryForm").addEventListener("submit", event => {
@@ -219,12 +234,21 @@ function renderHero() {
     if (aId && bId) return aId === bId;
     return normalized(a.title) === normalized(b.title);
   };
-  const games = heroGames.filter(game => !sameGame(game, hostDisappointment) && !sameGame(game, picks().disappointment));
+  const seenIds = new Set(), seenNames = new Set(), seenCovers = new Set();
+  const games = heroGames.filter(game => {
+    if (sameGame(game, hostDisappointment) || sameGame(game, picks().disappointment)) return false;
+    const name = normalized(game.title);
+    const cover = String(game.cover || "").split("?")[0].split("/").at(-1);
+    if ((game.id && seenIds.has(game.id)) || (name && seenNames.has(name)) || (cover && seenCovers.has(cover))) return false;
+    if (game.id) seenIds.add(game.id);
+    if (name) seenNames.add(name);
+    if (cover) seenCovers.add(cover);
+    return true;
+  });
   const signature = games.map(game => game.id || game.cover).join("|");
   if (signature === heroSignature) return;
   heroSignature = signature;
-  const covers = games.length ? Array.from({ length: Math.max(6, games.length) }, (_, index) => games[index % games.length]) : [];
-  $("#heroRing").innerHTML = covers.map((game, index) => `<figure class="goty-hero-cover" style="--cover-index:${index};--cover-count:${covers.length}"><img src="${html(coverUrl(game))}" alt="" decoding="async"></figure>`).join("");
+  $("#heroRing").innerHTML = games.map((game, index) => `<figure class="goty-hero-cover" style="--cover-index:${index};--cover-count:${games.length}"><img src="${html(coverUrl(game))}" alt="" decoding="async"></figure>`).join("");
 }
 
 function openPicker(key) {
@@ -279,32 +303,87 @@ async function loadResults(query) {
   }
 }
 
-$("#download").addEventListener("click", async () => {
-  if (downloading || !canShare()) return;
-  const button = $("#download");
+async function prepareShareImage() {
+  if (cachedShare?.revision === shareRevision) return cachedShare.promise;
   const rows = selected().map(([key, label]) => ({ label, game: picks()[key] }));
   const settings = imageSettings();
-  downloading = true; button.disabled = true; button.querySelector("span").textContent = "Preparing your picks…";
-  const frame = document.createElement("iframe");
-  frame.className = "goty-export-frame"; frame.title = "Preparing picks image"; frame.tabIndex = -1; frame.setAttribute("aria-hidden", "true"); frame.setAttribute("sandbox", "allow-same-origin");
-  document.body.append(frame);
+  const promise = (async () => {
+    const frame = document.createElement("iframe");
+    frame.className = "goty-export-frame"; frame.title = "Preparing picks image"; frame.tabIndex = -1; frame.setAttribute("aria-hidden", "true"); frame.setAttribute("sandbox", "allow-same-origin"); document.body.append(frame);
+    try {
+      await Promise.all(rows.map(async row => {
+        if (row.game.metadataVersion) return;
+        try {
+          const response = await fetch("/api/goty?" + new URLSearchParams({ year, q: row.game.title }), { signal: AbortSignal.timeout(12000) });
+          if (!response.ok) return;
+          const data = await response.json();
+          const match = data.results?.find(game => game.id === row.game.id);
+          if (match) row.game = { ...row.game, ...match };
+        } catch { /* Existing picks can still be shared while metadata is unavailable. */ }
+      }));
+      const { markup, missing } = await publicGotyPoster({ year, rows, settings, coverUrl });
+      await waitForPublicPoster(frame, markup);
+      return { blob: await publicPosterPngBlob(frame), missing };
+    } finally { frame.remove(); }
+  })();
+  cachedShare = { revision: shareRevision, promise };
+  try { return await promise; } catch (error) { if (cachedShare?.promise === promise) cachedShare = null; throw error; }
+}
+
+function closeShareMenu() {
+  clearTimeout(shareCloseTimer);
+  $("#shareControl").classList.remove("is-open"); $("#download").setAttribute("aria-expanded", "false");
+}
+function openShareMenu() {
+  clearTimeout(shareCloseTimer);
+  if (downloading || !canShare()) return;
+  $("#shareControl").classList.add("is-open"); $("#download").setAttribute("aria-expanded", "true");
+  $("[data-share-action=copy]").disabled = !navigator.clipboard?.write || typeof ClipboardItem === "undefined";
+  $("[data-share-action=share]").hidden = !navigator.share;
+  if (navigator.share) prepareShareImage().catch(() => {});
+}
+$("#shareControl").addEventListener("pointerenter", event => { if (event.pointerType !== "touch") openShareMenu(); });
+$("#shareControl").addEventListener("pointerleave", () => { shareCloseTimer = setTimeout(closeShareMenu, 180); });
+$("#download").addEventListener("click", event => {
+  if ((event.pointerType === "touch" || event.detail === 0) && $("#shareControl").classList.contains("is-open")) closeShareMenu();
+  else openShareMenu();
+});
+document.addEventListener("pointerdown", event => { if (!$("#shareControl").contains(event.target)) closeShareMenu(); });
+$("#shareControl").addEventListener("focusout", event => { if (!$("#shareControl").contains(event.relatedTarget)) closeShareMenu(); });
+$("#shareControl").addEventListener("keydown", event => {
+  if (event.key === "Escape") { event.preventDefault(); closeShareMenu(); $("#download").focus(); return; }
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  event.preventDefault(); openShareMenu();
+  const items = [...$("#shareMenu").querySelectorAll("button:not(:disabled):not([hidden])")];
+  let index = items.indexOf(document.activeElement);
+  if (event.key === "Home") index = 0;
+  else if (event.key === "End") index = items.length - 1;
+  else index = index < 0 ? (event.key === "ArrowDown" ? 0 : items.length - 1) : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+  items[index]?.focus();
+});
+$("#shareMenu").addEventListener("click", async event => {
+  const option = event.target.closest("[data-share-action]");
+  if (!option || option.disabled || downloading || !canShare()) return;
+  const action = option.dataset.shareAction;
+  closeShareMenu();
+  const button = $("#download"); downloading = true; button.disabled = true; button.setAttribute("aria-busy", "true"); button.querySelector("span").textContent = "Preparing your picks…";
   try {
-    await Promise.all(rows.map(async row => {
-      if (row.game.metadataVersion) return;
-      try {
-        const response = await fetch("/api/goty?" + new URLSearchParams({ year, q: row.game.title }), { signal: AbortSignal.timeout(12000) });
-        if (!response.ok) return;
-        const data = await response.json();
-        const match = data.results?.find(game => game.id === row.game.id);
-        if (match) row.game = { ...row.game, ...match };
-      } catch { /* Existing picks can still be shared while metadata is unavailable. */ }
-    }));
-    const { markup, missing } = await publicGotyPoster({ year, rows, settings, coverUrl });
-    await waitForPublicPoster(frame, markup);
-    await downloadPublicPoster(frame, `my-games-of-the-year-${year}.png`);
-    $("#status").textContent = missing ? "Your picks have been downloaded. Some artwork was unavailable and uses a placeholder." : "Your picks have been downloaded.";
-  } catch (error) { $("#status").textContent = error.message || "Could not prepare your picks. Please try again."; }
-  finally { frame.remove(); downloading = false; button.disabled = !canShare(); button.querySelector("span").textContent = "Share your picks"; }
+    const prepared = prepareShareImage();
+    if (action === "copy") {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": prepared.then(result => result.blob) })]);
+      $("#status").textContent = "Your image has been copied.";
+    } else {
+      const { blob, missing } = await prepared;
+      if (action === "share") {
+        await navigator.share({ title: `My Games of the Year ${year}`, files: [new File([blob], `my-games-of-the-year-${year}.png`, { type: "image/png" })] });
+        $("#status").textContent = "Your image has been shared.";
+      } else {
+        const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `my-games-of-the-year-${year}.png`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+        $("#status").textContent = missing ? "Your picks have been downloaded. Some artwork was unavailable and uses a placeholder." : "Your picks have been downloaded.";
+      }
+    }
+  } catch (error) { $("#status").textContent = error.name === "AbortError" ? "" : error.message || "Could not prepare your picks. Please try again."; }
+  finally { downloading = false; button.disabled = !canShare(); button.removeAttribute("aria-busy"); button.querySelector("span").textContent = "Share your picks"; }
 });
 
 applyTheme();
@@ -321,9 +400,8 @@ fetch("/version.json", { cache: "no-store" }).then(response => response.ok ? res
 // visitors. Public picks and the preset choice remain in their separate storage.
 (async () => {
   try {
-    const response = await fetch("/api/sync", { signal: AbortSignal.timeout(5000) });
-    if (!response.ok) return;
-    const data = await response.json();
+    const data = await window.gotySiteReady;
+    if (!data) return;
     if (!data.settings || typeof data.settings !== "object") return;
     site = data.settings;
     const excludedId = site.gameOfTheYear?.[year]?.picks?.disappointment;
@@ -332,5 +410,11 @@ fetch("/version.json", { cache: "no-store" }).then(response => response.ok ? res
     applyTheme();
     render();
   } catch { /* Local settings also support offline previews. */ }
-  finally { loadHero(); }
+  finally {
+    // Reveal the first frame with the published name and fonts already applied.
+    await Promise.allSettled([document.fonts.load(getComputedStyle(document.body).font), document.fonts.load(getComputedStyle($("h1")).font)]);
+    await document.fonts.ready;
+    document.documentElement.classList.remove("goty-loading");
+    loadHero();
+  }
 })();
