@@ -50,7 +50,7 @@
 .goty-add-plus { font-size:40px; line-height:1; }
 .goty-pick-title { display:block; min-height:2.8em; padding:4px; font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
 .goty-mobile-card .goty-remove { position:absolute; top:48px; right:14px; z-index:2; color:var(--text); background:var(--bg); }
-.goty-mobile-empty .goty-remove { top:auto; bottom:10px; right:10px; width:28px; height:28px; min-height:28px; font-size:20px; }
+.goty-mobile-empty .goty-remove { top:auto; bottom:10px; right:10px; box-sizing:border-box; width:28px; min-width:28px; max-width:28px; height:28px; min-height:28px; max-height:28px; aspect-ratio:1; padding:0; flex:0 0 28px; line-height:1; font-size:20px; }
 .goty-mobile-empty:has(.goty-remove) .goty-pick-title { padding-right:34px; }
 #status:empty { display:none; }
 #status { color:var(--muted); font-size:12px; line-height:1.7; margin:12px 0 0; }
@@ -97,9 +97,9 @@ body.goty-landing .goty-search-dialog .goty-search-content { padding:24px; borde
   #categoryOptions > button { flex-shrink:0; }
 
   body > .goty-nav {
-    position:fixed; inset:auto auto calc(18px + env(safe-area-inset-bottom,0px)) 50%;
+    position:fixed; inset:auto auto max(4px,env(safe-area-inset-bottom,0px)) 50%;
     z-index:21; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
-    width:95%; max-width:95%; min-height:60px; margin:0 0 8px; padding:10px 12px 18px; gap:8px;
+    width:95%; max-width:95%; min-height:60px; margin:0; padding:8px 12px; gap:8px;
     opacity:1; transform:translate(-50%,0) scale(1); transform-origin:center bottom;
     transition:opacity 220ms ease,transform 280ms cubic-bezier(.22,1,.36,1),filter 220ms ease;
   }

@@ -171,7 +171,7 @@ try {
     await page.evaluate(() => { document.activeElement?.blur(); scrollTo({top:0,behavior:"instant"}); });
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".goty-nav")).opacity === "1");
     assert.equal(await page.locator("#download").isVisible(), false, "Download is hidden while the bottom branding is visible");
-    const nav = await page.locator(".goty-nav").evaluate(el => { const brand=el.querySelector(".brand").getBoundingClientRect(), actions=el.querySelector(".goty-top-actions").getBoundingClientRect(), header=el.getBoundingClientRect(); return { display:getComputedStyle(el).display, fixed:getComputedStyle(el).position, singleRow:Math.abs((brand.top+brand.bottom-actions.top-actions.bottom)/2)<1, nearBottom:innerHeight-header.bottom<80 }; });
+    const nav = await page.locator(".goty-nav").evaluate(el => { const brand=el.querySelector(".brand").getBoundingClientRect(), actions=el.querySelector(".goty-top-actions").getBoundingClientRect(), header=el.getBoundingClientRect(); return { display:getComputedStyle(el).display, fixed:getComputedStyle(el).position, singleRow:Math.abs((brand.top+brand.bottom-actions.top-actions.bottom)/2)<1, nearBottom:innerHeight-header.bottom<=8 }; });
     assert.deepEqual(nav, { display:"grid", fixed:"fixed", singleRow:true, nearBottom:true });
     await page.evaluate(() => scrollTo({top:200,behavior:"instant"}));
     await page.waitForFunction(() => document.querySelector(".goty-nav").inert && getComputedStyle(document.querySelector(".goty-nav")).opacity === "0");
@@ -203,6 +203,7 @@ try {
   await page.locator(`#mobilePicks [data-remove-category="${customKey}"]`).click();
   assert.equal(await page.locator(`#mobilePicks [data-pick="${customKey}"]`).count(), 1, "First X click keeps the category");
   const emptyX = await page.locator(`#mobilePicks [data-remove-category="${customKey}"]`).boundingBox(), emptyTitle = await page.locator(`#mobilePicks [data-pick="${customKey}"] .goty-pick-title`).boundingBox();
+  assert.ok(Math.abs(emptyX.width-emptyX.height)<.1, "Empty-category mobile X stays square");
   assert.ok(emptyX.y < emptyTitle.y + emptyTitle.height && emptyX.y + emptyX.height > emptyTitle.y, "Empty-category X sits beside Choose your pick");
   assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem("gamelist:public-goty:v1")).years["2026"][key] || null, customKey), null, "First X click clears the game");
   await page.locator("#heroArt").scrollIntoViewIfNeeded();
