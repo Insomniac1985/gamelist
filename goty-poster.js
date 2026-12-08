@@ -99,7 +99,7 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       <img class="goty-export-logo" src="${escape(logo)}" alt="">
       <header class="goty-export-head"><h1>My Games of the Year ${escape(year)}</h1></header>
       <main class="goty-export-grid">${cardRows}</main>
-      <footer><span>Generated with:</span><span>${escape(location.host + "/goty")}</span></footer>
+      <footer><span>Created with</span><span>${escape(location.host + "/goty")}</span></footer>
     </div></body></html>`,
   };
 }

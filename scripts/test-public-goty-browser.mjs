@@ -148,7 +148,7 @@ try {
   const png = await readFile(await download.path()); assert.equal(png.readUInt32BE(16), 1920); assert.equal(png.readUInt32BE(20), 1080);
   const output = await page.evaluate(() => window.lastExport);
   assert.equal(output.title, "My Games of the Year 2026"); assert.equal(output.removeButtons, 0); assert.ok(output.sections <= 8);
-  assert.match(output.text, /My custom pick/); assert.match(output.text, /Example Studio \/ Example Publisher/); assert.match(output.text, /2020/); assert.match(output.text, /Generated with:/); assert.ok(output.text.includes(origin.replace(/^https?:\/\//, "") + "/goty"));
+  assert.match(output.text, /My custom pick/); assert.match(output.text, /Example Studio \/ Example Publisher/); assert.match(output.text, /2020/); assert.match(output.text, /Created with/); assert.ok(output.text.includes(origin.replace(/^https?:\/\//, "") + "/goty"));
   await page.reload(); await waitSections(8); assert.equal(await preview.locator('[data-choose="singleplayer"]').count(), 0);
   assert.equal(await page.locator("#download").isDisabled(), false);
   assert.equal(await page.locator("#download").isVisible(), true);
