@@ -1,0 +1,75 @@
+import { igdbCredentials } from "./igdb-account.js";
+import { AWARD_NOMINEES, GOTY_CATEGORIES } from "../../goty-data.js";
+
+let tokenCache;
+let tokenPending;
+
+export async function onRequestGet({ request, env = {} }) {
+  const url = new URL(request.url);
+  const query = (url.searchParams.get("q") || "").trim();
+  const year = url.searchParams.get("year") || String(new Date().getFullYear());
+  const category = url.searchParams.get("category") || "fun";
+  if (!/^\d{4}$/.test(year) || !GOTY_CATEGORIES.some(([key]) => key === category) || query.length > 100) {
+    return json({ error: "Invalid year, category or search." }, 400);
+  }
+  const nominees = AWARD_NOMINEES[year]?.[category] || [];
+  if (!query && !nominees.length) return json({ results: [], source: "", awardCategory: "" });
+  if (query && query.length < 2) return json({ results: [] });
+  const cache = globalThis.caches?.default;
+  const cacheKey = new Request(url.origin + "/api/goty?" + new URLSearchParams({ year, category, q: query.toLowerCase(), v: "1" }));
+  const cached = await cache?.match(cacheKey);
+  if (cached) return cached;
+  try {
+    const credentials = await igdbCredentials(env);
+    if (!credentials) return json({ error: "Game search is temporarily unavailable. The site owner needs to connect IGDB." }, 503);
+    const token = await accessToken(credentials);
+    const escape = value => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]/g, " ");
+    const body = `fields name,cover.image_id,first_release_date,url; ${query
+      ? `search "${escape(query)}"; where version_parent = null;`
+      : `where name = (${nominees.map(name => `"${escape(name)}"`).join(",")});`} limit 20;`;
+    const response = await fetch("https://api.igdb.com/v4/games", {
+      method: "POST", signal: AbortSignal.timeout(12000),
+      headers: { "Client-ID": credentials.clientId, Authorization: `Bearer ${token}`, "Content-Type": "text/plain" }, body,
+    });
+    if (!response.ok) {
+      if (response.status === 401) tokenCache = null;
+      throw new Error("IGDB unavailable");
+    }
+    const games = await response.json();
+    const results = games.map(game => ({
+      id: `igdb:${game.id}`, title: game.name,
+      cover: game.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${game.cover.image_id}.jpg` : "",
+      year: game.first_release_date ? new Date(game.first_release_date * 1000).getUTCFullYear() : "",
+      url: game.url || "",
+    }));
+    if (!query) results.sort((a, b) => nominees.indexOf(a.title) - nominees.indexOf(b.title));
+    const result = json({ results, source: query ? "" : AWARD_NOMINEES[year]?.source || "", awardCategory: query ? "" : GOTY_CATEGORIES.find(([key]) => key === category)[2] });
+    result.headers.set("Cache-Control", "public, max-age=3600, s-maxage=21600");
+    await cache?.put(cacheKey, result.clone());
+    return result;
+  } catch {
+    return json({ error: "Could not reach IGDB. Please try again.", results: [] }, 502);
+  }
+}
+
+async function accessToken(credentials) {
+  const key = credentials.clientId + ":" + credentials.clientSecret;
+  if (tokenCache?.key === key && Date.now() < tokenCache.expires) return tokenCache.token;
+  if (tokenPending?.key === key) return tokenPending.promise;
+  const promise = (async () => {
+    const response = await fetch("https://id.twitch.tv/oauth2/token", {
+      method: "POST", signal: AbortSignal.timeout(12000),
+      body: new URLSearchParams({ client_id: credentials.clientId, client_secret: credentials.clientSecret, grant_type: "client_credentials" }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.access_token) throw new Error("Token unavailable");
+    tokenCache = { key, token: data.access_token, expires: Date.now() + Math.max(0, data.expires_in - 60) * 1000 };
+    return data.access_token;
+  })();
+  tokenPending = { key, promise };
+  try { return await promise; } finally { if (tokenPending?.promise === promise) tokenPending = null; }
+}
+
+function json(body, status = 200) {
+  return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+}
