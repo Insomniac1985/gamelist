@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env = {} }) {
   if (!query && !nominees.length) return json({ results: [], source: "", awardCategory: "" });
   if (query && query.length < 2) return json({ results: [] });
   const cache = globalThis.caches?.default;
-  const cacheKey = new Request(url.origin + "/api/goty?" + new URLSearchParams({ year, category, q: query.toLowerCase(), v: "2" }));
+  const cacheKey = new Request(url.origin + "/api/goty?" + new URLSearchParams({ year, category, q: query.toLowerCase(), v: "3" }));
   const cached = await cache?.match(cacheKey);
   if (cached) return cached;
   try {
@@ -47,14 +47,17 @@ export async function onRequestGet({ request, env = {} }) {
       tags: (game.themes || []).map(theme => theme.name).filter(Boolean),
       metadataVersion: 1,
     }));
-    if (!query) {
-      // Remakes and reboots can share a name with decades-old releases.
-      // Keep the nominee-year match rather than repeating the older record.
-      results.sort((a, b) => Math.abs(Number(a.year || 0) - Number(year)) - Math.abs(Number(b.year || 0) - Number(year)));
-      const seen = new Set();
-      results = results.filter(game => { const name = game.title.toLowerCase(); if (seen.has(name)) return false; seen.add(name); return true; });
-      results.sort((a, b) => nominees.indexOf(a.title) - nominees.indexOf(b.title));
+    // Apply the same year preference to suggestions and manual searches while
+    // preserving IGDB's title order for distinct games.
+    const byName = new Map();
+    for (const game of results) {
+      const name = game.title.trim().toLowerCase();
+      const previous = byName.get(name);
+      const distance = item => Math.abs(Number(item.year || 0) - Number(year));
+      if (!previous || distance(game) < distance(previous)) byName.set(name, game);
     }
+    results = [...byName.values()];
+    if (!query) results.sort((a, b) => nominees.indexOf(a.title) - nominees.indexOf(b.title));
     const result = json({ results, source: query ? "" : AWARD_NOMINEES[year]?.source || "", awardCategory: query ? "" : GOTY_CATEGORIES.find(([key]) => key === category)[2] });
     result.headers.set("Cache-Control", "public, max-age=3600, s-maxage=21600");
     await cache?.put(cacheKey, result.clone());

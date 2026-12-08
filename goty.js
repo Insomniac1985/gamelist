@@ -153,9 +153,6 @@ async function loadResults(query) {
   $("#results").replaceChildren();
   const award = AWARD_NOMINEES[year];
   const awardCategory = GOTY_CATEGORIES.find(([key]) => key === activeCategory)[2];
-  $("#suggestionNote").innerHTML = !query && awardCategory && award
-    ? `Suggestions from ${year}’s <a href="${html(award.source)}" target="_blank" rel="noopener">The Game Awards · ${html(awardCategory)}</a>. These are starting points for your personal pick.`
-    : activeCategory === "disappointment" && !query ? "This one is personal. Search for a game that didn’t live up to your hopes." : "Search for any game you played, including older releases.";
   if (!query && (!award || !awardCategory)) { $("#searchStatus").textContent = awardCategory ? "No nominee suggestions are available for this year. Search for your own pick." : ""; return; }
   if (query && query.length < 2) { $("#searchStatus").textContent = "Type at least two characters."; return; }
   $("#searchStatus").textContent = "Finding games…";
@@ -178,8 +175,6 @@ async function loadResults(query) {
     if (generation === searchGeneration && error.name !== "AbortError") $("#searchStatus").textContent = error.message;
   }
 }
-
-$("#reset").addEventListener("click", () => { years[year] = {}; save(); render(); });
 
 $("#download").addEventListener("click", async () => {
   if (downloading || !selected().length) return;

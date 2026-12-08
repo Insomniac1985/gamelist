@@ -23,6 +23,7 @@ try {
   assert.equal((await get("q=game", {})).status, 503);
   assert.deepEqual((await (await get("year=2024&category=indie")).json()).results, []);
   assert.deepEqual((await (await get("year=2026&category=disappointment")).json()).results, []);
+  assert.deepEqual((await (await get("year=2026&category=surprise")).json()).results, []);
   assert.equal(calls.length, 0, "Empty categories never request IGDB");
   const nominations = await (await get("year=2026&category=indie")).json();
   assert.equal(nominations.awardCategory, "Best Independent Game");
@@ -38,6 +39,9 @@ try {
   await get("year=2026&category=fun");
   assert.match(calls.at(-1).body, /The Legend of Zelda: Ocarina of Time/);
   assert.match(calls.at(-1).body, /Grand Theft Auto VI/);
+  const searched = await (await get("year=2026&q=Big%20Walk")).json();
+  assert.equal(searched.results.length, 1);
+  assert.equal(searched.results[0].year, 2026, "Manual searches also prefer the 2026 release for duplicate names");
   await get("q=" + encodeURIComponent('test"; limit 500; \\'));
   assert.ok(calls.at(-1).body.includes('search "test\\"; limit 500; \\\\";'));
   assert.equal(calls.filter(call => call.url.includes("oauth2/token")).length, 1, "Token reused across searches");

@@ -36,11 +36,17 @@ try {
   await page.waitForFunction(() => document.documentElement.classList.contains("theme-font-antique"));
   assert.match(await page.locator("h1").innerText(), /My Games of the Year 2026/);
   assert.equal(await page.locator("#year,select,#poster,.goty-preview-panel,.goty-eyebrow,.goty-note").count(), 0);
+  assert.equal(await page.locator("#reset").count(), 0);
   assert.equal(await page.locator("#picks > .goty-card").count(), 7);
   assert.equal(await page.locator("#pickCount").textContent(), "0 / 7", "Host picks never become the visitor's picks");
   assert.equal(await page.getByRole("button", { name: "Share your picks", exact: true }).isDisabled(), true);
   assert.equal(await page.locator("#download .download-icon").count(), 1);
   assert.equal(await page.locator("#themeValue").textContent(), "GameAwards 2026", "The current year's image style is the initial preset");
+  assert.equal(await page.locator(".goty-controls").count(), 0, "No separate controls box");
+  assert.deepEqual(await page.locator(".goty-heading-actions").evaluate(el => [...el.children].map(child => child.id || child.className)), ["pickCount", "goty-theme-field", "download"]);
+  const actionPositions = await page.locator(".goty-heading-actions").evaluate(el => [...el.children].map(child => { const r = child.getBoundingClientRect(); return { x: r.x, center: r.y + r.height / 2 }; }));
+  assert.ok(actionPositions[0].x < actionPositions[1].x && actionPositions[1].x < actionPositions[2].x);
+  assert.ok(Math.max(...actionPositions.map(item => item.center)) - Math.min(...actionPositions.map(item => item.center)) < 1, "Desktop actions align in one row");
   const originalPageStyle = await page.evaluate(() => ({ background: getComputedStyle(document.querySelector(".backdrop")).backgroundImage, heading: getComputedStyle(document.querySelector("h1")).color, accent: getComputedStyle(document.documentElement).getPropertyValue("--accent") }));
   assert.match(originalPageStyle.background, /backdrop\.png/);
   assert.doesNotMatch(originalPageStyle.background, /goty-2026/);
@@ -74,12 +80,23 @@ try {
   assert.deepEqual(await page.evaluate(() => ({ background: getComputedStyle(document.querySelector(".backdrop")).backgroundImage, heading: getComputedStyle(document.querySelector("h1")).color, accent: getComputedStyle(document.documentElement).getPropertyValue("--accent") })), originalPageStyle, "Export style never changes the page theme");
   await page.locator('[data-pick="fun"]').click();
   await page.getByRole("button", { name: /Game of the Year nominee/ }).waitFor();
-  assert.match(await page.locator("#suggestionNote").innerText(), /Game of the Year/);
+  assert.equal(await page.locator("#suggestionNote").count(), 0);
+  await page.locator("#closePicker").click();
+  const suggestionRequests = apiRequests.filter(request => request.path === "/api/goty").length;
+  await page.locator('[data-pick="surprise"]').click();
+  assert.equal(await page.locator(".goty-result").count(), 0);
+  assert.equal(apiRequests.filter(request => request.path === "/api/goty").length, suggestionRequests, "Biggest surprise has no preset request");
+  await page.locator("#search").fill("Personal surprise");
+  await page.getByRole("button", { name: /Personal surprise/ }).waitFor();
   await page.locator("#closePicker").click();
   await page.locator('[data-pick="indie"]').click();
   assert.ok((await page.locator("#picker").boundingBox()).width >= 1100);
   await page.getByRole("button", { name: /Big Walk/ }).click();
   assert.equal(await page.locator("#pickCount").textContent(), "1 / 7");
+  const removeStyle = await page.locator('[data-remove="indie"]').evaluate(button => ({ color: getComputedStyle(button).color, background: getComputedStyle(button).backgroundColor, border: getComputedStyle(button).borderTopWidth }));
+  assert.equal(removeStyle.color, "rgb(255, 255, 255)");
+  assert.equal(removeStyle.background, "rgba(12, 13, 18, 0.92)");
+  assert.equal(removeStyle.border, "1px");
   await page.evaluate(() => {
     const toPng = window.htmlToImage.toPng;
     window.htmlToImage.toPng = async (node, options) => {
@@ -95,7 +112,7 @@ try {
   const exported = await page.evaluate(() => window.exportedPoster);
   assert.match(exported.text, /Example Studio \/ Example Publisher/);
   assert.match(exported.text, /Adventure/); assert.match(exported.text, /Fantasy/); assert.match(exported.text, /2020/);
-  assert.match(exported.text, /Generated with:/); assert.ok(exported.text.includes(origin + "/goty"));
+  assert.match(exported.text, /Generated with:/); assert.ok(exported.text.includes(origin.replace(/^https?:\/\//, "") + "/goty")); assert.ok(!exported.text.includes(origin + "/goty"));
   assert.doesNotMatch(exported.markup, /class="goty-export-top-kpis|class="goty-export-bottom-stats|class="goty-export-platform-item/);
   assert.equal(exported.title.text, "My Games of the Year 2026"); assert.ok(exported.title.scroll <= exported.title.width + 1); assert.ok(exported.title.height <= exported.title.lineHeight + 1); assert.ok(exported.title.size > 53);
   assert.match(exported.title.background, /242, 163, 102/);
@@ -119,21 +136,34 @@ try {
   await page.goto(origin + "/goty/"); await page.waitForFunction(() => document.querySelector(".brand-mark").naturalWidth > 0);
   if (process.env.GOTY_SCREENSHOT) { await page.setViewportSize({ width: 1440, height: 1000 }); await page.screenshot({ path: process.env.GOTY_SCREENSHOT, fullPage: true }); }
   for (const mode of ["dark", "light"]) {
-    for (const font of ["", "antique", "mata", "michroma", "pokemon"]) {
-      const layout = await page.evaluate(async ({ mode, font }) => {
+    for (const count of [1, 2, 3, 4, 5, 6, 7]) {
+      const layout = await page.evaluate(async ({ mode, count }) => {
         const { publicGotyPoster, waitForPublicPoster } = await import("/goty-poster.js");
         const { GOTY_CATEGORIES } = await import("/goty-data.js");
         const frame = document.createElement("iframe"); frame.className = "goty-export-frame"; document.body.append(frame);
         try {
-          const rows = GOTY_CATEGORIES.map(([, label], index) => ({ label, game: { title: `Game ${index + 1}`, developer: "Studio", publisher: "Publisher", genres: ["Adventure"], tags: ["Fantasy"], year: index ? 2026 : 2020 } }));
-          const { markup } = await publicGotyPoster({ year: "2026", rows, settings: { customTheme: { mode, accentFont: font } }, coverUrl: () => "" });
+          const rows = GOTY_CATEGORIES.slice(0, count).map(([, label], index) => ({ label, game: { title: `Game ${index + 1}`, developer: "Studio", publisher: "Publisher", genres: ["Adventure"], tags: ["Fantasy"], year: index ? 2026 : 2020 } }));
+          const { markup } = await publicGotyPoster({ year: "2026", rows, settings: { customTheme: { mode, accentFont: count === 7 ? "mata" : "antique" } }, coverUrl: () => "" });
           const node = await waitForPublicPoster(frame, markup); const title = node.querySelector("h1");
-          return { titleWidth: title.clientWidth, titleScroll: title.scrollWidth, titleHeight: title.getBoundingClientRect().height, titleLine: parseFloat(getComputedStyle(title).lineHeight), cards: [...node.querySelectorAll(".goty-export-card")].map(card => { const r = card.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom }; }), olderYears: node.querySelectorAll(".goty-export-release-year").length };
+          const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, right: r.right, bottom: r.bottom }; };
+          return { titleWidth: title.clientWidth, titleScroll: title.scrollWidth, titleHeight: title.getBoundingClientRect().height, titleLine: parseFloat(getComputedStyle(title).lineHeight), rows: [...node.querySelectorAll(".goty-export-row")].map(row => ({ ...box(row), cards: [...row.querySelectorAll(".goty-export-card")].map(box), fallback: row.style.justifyContent })), olderYears: node.querySelectorAll(".goty-export-release-year").length };
         } finally { frame.remove(); }
-      }, { mode, font });
-      assert.equal(layout.cards.length, 7); assert.equal(layout.olderYears, 1);
-      assert.ok(layout.titleScroll <= layout.titleWidth + 1 && layout.titleHeight <= layout.titleLine + 1, `Single-line title fits with ${font || "default"} in ${mode}`);
-      for (const card of layout.cards) assert.ok(card.x >= 0 && card.right <= 1920 && card.y >= 0 && card.bottom <= 1080);
+      }, { mode, count });
+      assert.deepEqual(layout.rows.map(row => row.cards.length), count === 1 ? [1] : [Math.ceil(count / 2), Math.floor(count / 2)], `Balanced rows for ${count} picks`);
+      assert.equal(layout.olderYears, 1);
+      assert.ok(layout.titleScroll <= layout.titleWidth + 1 && layout.titleHeight <= layout.titleLine + 1);
+      for (const row of layout.rows) {
+        for (const card of row.cards) assert.ok(card.x >= 0 && card.right <= 1920 && card.y >= 0 && card.bottom <= 1080);
+        if (row.cards.length === 4) {
+          assert.equal(row.fallback, "flex-start");
+          assert.ok(Math.abs(row.cards[0].x - row.x) < 1, "A row wider than its container aligns left");
+        } else {
+          assert.ok(Math.abs((row.cards[0].x + row.cards.at(-1).right) / 2 - 960) < 1, "Rows that fit are centered in the image");
+        }
+      }
+      if (count % 2 === 0) {
+        assert.ok(Math.abs(layout.rows[0].cards[0].x - layout.rows[1].cards[0].x) < 1, "Even picks have matching top and bottom alignment");
+      }
     }
   }
   assert.deepEqual(errors, []); assert.ok(apiRequests.every(request => ["/api/sync", "/api/goty", "/api/cover"].includes(request.path)));
