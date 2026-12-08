@@ -1,7 +1,7 @@
 import { applySiteTheme, resolveSiteTheme } from "./theme-system.js";
 import { AWARD_NOMINEES } from "./goty-data.js";
 import { publicGotyPoster, waitForPublicPoster, publicPosterPngBlob } from "./goty-poster.js";
-import { normalizeCategoryState, categoryCatalog, activeCategories, cleanCategoryTitle, MAX_GOTY_CATEGORIES, MAX_CUSTOM_CATEGORIES } from "./goty-category-state.js";
+import { normalizeCategoryState, categoryCatalog, categoryChoices, activeCategories, cleanCategoryTitle, MAX_GOTY_CATEGORIES, MAX_CUSTOM_CATEGORIES } from "./goty-category-state.js";
 import { gotyYearForDate, gotyThemeForYear } from "./goty-theme.js";
 import { bindCardHoverSounds, setSoundsDisabled, setSessionSoundsEnabled, getSoundStatus } from "./card-hover-sound.js";
 import { loadSvgAssets, svgAsset } from "./svg-assets.js";
@@ -80,7 +80,7 @@ function applyTheme() {
   setSoundsDisabled(site.disableSounds === true);
   renderSoundToggle();
   if (!site.defaultOwner) $(".brand span").textContent = "Gamelist";
-  document.title = "Your games of the year";
+  document.title = `My GOTYs ${year}`;
 }
 
 function renderSoundToggle() {
@@ -168,7 +168,7 @@ function removeCategory(key) {
 function renderCategoryOptions() {
   $("#categoryCount").textContent = `${categoryState.active.length} / ${MAX_GOTY_CATEGORIES} categories`;
   $("#customCategoryCount").textContent = `${categoryState.custom.length} / ${MAX_CUSTOM_CATEGORIES} custom categories`;
-  $("#categoryOptions").innerHTML = categoryCatalog(categoryState).map(([key, label]) => {
+  $("#categoryOptions").innerHTML = categoryChoices(categoryState).map(([key, label]) => {
     const selected = categoryState.active.includes(key);
     const disabled = selected || categoryState.active.length >= MAX_GOTY_CATEGORIES;
     return `<button type="button" class="ghost-button goty-category-option ${selected ? "is-selected" : ""}" data-category-option="${html(key)}" ${disabled ? "disabled" : ""}><span>${html(label)}</span>${selected ? '<small>Selected</small>' : ""}</button>`;
@@ -220,9 +220,11 @@ function renderHero() {
     if (aId && bId) return aId === bId;
     return normalized(a.title) === normalized(b.title);
   };
+  const chosenGames = selected().filter(([key]) => key !== "disappointment").map(([key]) => picks()[key]).filter(game => coverUrl(game));
+  const source = chosenGames.length ? chosenGames : heroGames;
   const seenIds = new Set(), seenNames = new Set(), seenCovers = new Set();
-  const games = heroGames.filter(game => {
-    if (sameGame(game, hostDisappointment) || sameGame(game, picks().disappointment)) return false;
+  const games = source.filter(game => {
+    if ((!chosenGames.length && sameGame(game, hostDisappointment)) || sameGame(game, picks().disappointment)) return false;
     const name = normalized(game.title);
     const cover = String(game.cover || "").split("?")[0].split("/").at(-1);
     if ((game.id && seenIds.has(game.id)) || (name && seenNames.has(name)) || (cover && seenCovers.has(cover))) return false;
@@ -231,7 +233,7 @@ function renderHero() {
     if (cover) seenCovers.add(cover);
     return true;
   });
-  const signature = games.map(game => game.id || game.cover).join("|");
+  const signature = JSON.stringify(games.map(game => [game.id || game.title, game.cover]));
   if (signature === heroSignature) return;
   heroSignature = signature;
   $("#heroRing").innerHTML = games.map((game, index) => `<figure class="goty-hero-cover" style="--cover-index:${index};--cover-count:${games.length}"><img src="${html(coverUrl(game))}" alt="" decoding="async" draggable="false"></figure>`).join("");
