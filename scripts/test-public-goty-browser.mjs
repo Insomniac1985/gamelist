@@ -36,8 +36,10 @@ try {
   assert.match(await page.locator("#picksHeading").evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
   assert.equal(await preview.locator('[data-remove-category="fun"]').count(), 0);
   await preview.locator('[data-remove-category="singleplayer"]').hover();
-  await page.waitForFunction(() => getComputedStyle(document.querySelector("#pickingPoster").contentDocument.querySelector('[data-remove-category="singleplayer"]')).backgroundColor === "rgb(242, 163, 102)");
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("#pickingPoster").contentDocument.querySelector('[data-remove-category="singleplayer"]')).backgroundColor === "rgb(0, 92, 255)");
   const desktopRemove = await preview.locator('[data-remove-category="singleplayer"]').boundingBox();
+  assert.ok(Math.abs(desktopRemove.width - desktopRemove.height) < .1, "Desktop X stays square");
+  assert.equal(await preview.locator('[data-remove-category="singleplayer"]').evaluate(el => getComputedStyle(el).padding), "0px");
   const desktopCard = await preview.locator('[data-choose="singleplayer"]').boundingBox();
   assert.ok(desktopRemove.y + desktopRemove.height <= desktopCard.y, "Desktop delete button sits above the card beside the category title");
   assert.equal(await preview.locator('[data-add-category]').innerText(), "+\nAdd category");

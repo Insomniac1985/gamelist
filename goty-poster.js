@@ -32,10 +32,11 @@ async function tintLogo(src, color) {
   } catch { return src; }
 }
 
-export async function publicGotyPoster({ year, rows, settings, coverUrl, interactive = false }) {
+export async function publicGotyPoster({ year, rows, settings, coverUrl, interactive = false, controlColor }) {
   if (rows.length > 8) throw new Error("Choose up to 8 categories for your image.");
   const theme = resolveSiteTheme(settings);
   const main = theme.mainColor;
+  const controls = /^#[0-9a-f]{6}$/i.test(controlColor || "") ? controlColor : main;
   const accent = theme.accentColor;
   const sourceColor = source => ({ accent, gradient: theme.gradientColor, extra: theme.extraColor })[source] || main;
   const background = await inlineImage(theme.backgroundImage || `/assets/backgrounds/backdrop${theme.mode === "light" ? "_light" : ""}.png`)
@@ -90,8 +91,8 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       .goty-export-cover-fallback{position:relative;background:rgba(0,0,0,.5)}
       .goty-export-add{position:absolute;inset:0;display:grid;place-items:center;font:700 72px/1 monospace;color:#fff}
       .goty-export-removable .goty-export-category{padding-right:44px;box-sizing:border-box}
-      .goty-export-remove{position:absolute;right:0;top:2px;z-index:5;width:32px;height:32px;min-height:32px;font-size:24px;color:${theme.mode === "light" ? "#151925" : "#f6f7fb"};background:${theme.mode === "light" ? "#e8edf5" : "#161619"}}
-      .goty-export-remove:is(:hover,:focus-visible){background:${main};color:#fff}
+      .goty-export-remove{position:absolute;right:0;top:2px;z-index:5;box-sizing:border-box;display:grid;place-items:center;flex:0 0 32px;width:32px;min-width:32px;max-width:32px;height:32px;min-height:32px;max-height:32px;aspect-ratio:1;padding:0;line-height:1;font-size:24px;color:${theme.mode === "light" ? "#151925" : "#f6f7fb"};background:${theme.mode === "light" ? "#e8edf5" : "#161619"}}
+      .goty-export-remove:is(:hover,:focus-visible){background:${controls};color:#fff}
       .goty-export-poster footer{max-width:1796px}
       .goty-export-poster footer span{overflow-wrap:anywhere;white-space:normal}
     </style></head><body><div class="goty-export-poster">

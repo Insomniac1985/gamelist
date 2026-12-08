@@ -1,4 +1,4 @@
-import { applySiteTheme } from "./theme-system.js";
+import { applySiteTheme, resolveSiteTheme } from "./theme-system.js";
 import { AWARD_NOMINEES } from "./goty-data.js";
 import { publicGotyPoster, waitForPublicPoster, publicPosterPngBlob } from "./goty-poster.js";
 import { normalizeCategoryState, categoryCatalog, activeCategories, cleanCategoryTitle, MAX_GOTY_CATEGORIES, MAX_CUSTOM_CATEGORIES } from "./goty-category-state.js";
@@ -115,7 +115,7 @@ function render() {
     if (generation !== previewGeneration) return;
     try {
       const rows = activeCategories(categoryState).map(([key, label]) => ({ key, label, game: picks()[key] || null }));
-      const { markup } = await publicGotyPoster({ year, rows, settings: imageSettings(), coverUrl, interactive: true });
+      const { markup } = await publicGotyPoster({ year, rows, settings: imageSettings(), coverUrl, interactive: true, controlColor: resolveSiteTheme(site).mainColor });
       if (generation !== previewGeneration) return;
       const node = await waitForPublicPoster($("#pickingPoster"), markup);
       if (generation !== previewGeneration) return;
