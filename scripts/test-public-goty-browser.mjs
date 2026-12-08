@@ -74,6 +74,8 @@ try {
   assert.equal(await page.locator("html").evaluate(el => el.classList.contains("goty-loading")), false);
   const footer = await page.evaluate(() => { const main = getComputedStyle(document.querySelector(".site-footer")), credit = getComputedStyle(document.querySelector(".goty-igdb-credit")), link = getComputedStyle(document.querySelector(".goty-igdb-credit a")); return { weight: main.fontWeight === credit.fontWeight, color: credit.color === link.color, gap: parseFloat(credit.marginTop) }; });
   assert.deepEqual(footer, { weight: true, color: true, gap: 4 });
+  const footerSpacing=await page.evaluate(() => { const footer=document.querySelector(".goty-footer").getBoundingClientRect(), section=document.querySelector(".goty-section").getBoundingClientRect(); return {above:footer.top-section.bottom, below:document.documentElement.scrollHeight-footer.bottom}; });
+  assert.ok(footerSpacing.above<=24 && footerSpacing.below<=28, `Compact footer spacing: ${JSON.stringify(footerSpacing)}`);
   assert.equal((await page.locator(".goty-host-button").boundingBox()).height, (await page.locator("#localSoundToggle").boundingBox()).height);
   await preview.locator("[data-choose]").first().scrollIntoViewIfNeeded();
   await preview.locator("[data-choose]").first().hover();
