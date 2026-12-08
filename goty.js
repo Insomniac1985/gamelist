@@ -26,7 +26,6 @@ let searchGeneration = 0;
 let downloading = false;
 let shareRevision = 0;
 let cachedShare = null;
-let shareCloseTimer;
 let soundIconsReady = false;
 let heroGames = [];
 let hostDisappointment = null;
@@ -118,7 +117,7 @@ $("#localSoundToggle").addEventListener("click", () => { setSessionSoundsEnabled
 function render() {
   $("#headingYear").textContent = year;
   $("#picksHeading").textContent = "Make your picks";
-  shareRevision++; cachedShare = null; closeShareMenu();
+  shareRevision++; cachedShare = null;
   $("#pickCount").textContent = `${selected().length} / ${MAX_GOTY_CATEGORIES}`;
   $("#download").disabled = downloading || !canShare();
   $("#status").textContent = canShare() ? "" : "Pick your most fun game to share your image.";
@@ -150,7 +149,7 @@ function render() {
         window.scrollBy({ top: event.deltaY * unit, behavior: "instant" });
         $("#pickingViewport").scrollBy({ left: event.deltaX * unit, behavior: "instant" });
       }, { passive: false });
-      node.ownerDocument.addEventListener("pointerdown", () => { closeShareMenu(); closeThemeMenu(); }, { passive: true });
+      node.ownerDocument.addEventListener("pointerdown", () => { closeThemeMenu(); }, { passive: true });
       bindCardHoverSounds(node.ownerDocument);
       resizePickingPoster();
     } catch { if (generation === previewGeneration) $("#status").textContent = "Could not prepare your image. Change a category to try again."; }
@@ -330,59 +329,15 @@ async function prepareShareImage() {
   try { return await promise; } catch (error) { if (cachedShare?.promise === promise) cachedShare = null; throw error; }
 }
 
-function closeShareMenu() {
-  clearTimeout(shareCloseTimer);
-  $("#shareControl").classList.remove("is-open"); $("#download").setAttribute("aria-expanded", "false");
-}
-function openShareMenu() {
-  clearTimeout(shareCloseTimer);
+$("#download").addEventListener("click", async () => {
   if (downloading || !canShare()) return;
-  $("#shareControl").classList.add("is-open"); $("#download").setAttribute("aria-expanded", "true");
-  $("[data-share-action=copy]").disabled = !navigator.clipboard?.write || typeof ClipboardItem === "undefined";
-  $("[data-share-action=share]").hidden = !navigator.share;
-  if (navigator.share) prepareShareImage().catch(() => {});
-}
-$("#shareControl").addEventListener("pointerenter", event => { if (event.pointerType !== "touch") openShareMenu(); });
-$("#shareControl").addEventListener("pointerleave", () => { shareCloseTimer = setTimeout(closeShareMenu, 180); });
-$("#download").addEventListener("click", event => {
-  if ((event.pointerType === "touch" || event.detail === 0) && $("#shareControl").classList.contains("is-open")) closeShareMenu();
-  else openShareMenu();
-});
-document.addEventListener("pointerdown", event => { if (!$("#shareControl").contains(event.target)) closeShareMenu(); });
-$("#shareControl").addEventListener("focusout", event => { if (!$("#shareControl").contains(event.relatedTarget)) closeShareMenu(); });
-$("#shareControl").addEventListener("keydown", event => {
-  if (event.key === "Escape") { event.preventDefault(); closeShareMenu(); $("#download").focus(); return; }
-  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-  event.preventDefault(); openShareMenu();
-  const items = [...$("#shareMenu").querySelectorAll("button:not(:disabled):not([hidden])")];
-  let index = items.indexOf(document.activeElement);
-  if (event.key === "Home") index = 0;
-  else if (event.key === "End") index = items.length - 1;
-  else index = index < 0 ? (event.key === "ArrowDown" ? 0 : items.length - 1) : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-  items[index]?.focus();
-});
-$("#shareMenu").addEventListener("click", async event => {
-  const option = event.target.closest("[data-share-action]");
-  if (!option || option.disabled || downloading || !canShare()) return;
-  const action = option.dataset.shareAction;
-  closeShareMenu();
   const button = $("#download"); downloading = true; button.disabled = true; button.setAttribute("aria-busy", "true"); button.querySelector("span").textContent = "Preparing your picks…";
   try {
-    const prepared = prepareShareImage();
-    if (action === "copy") {
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": prepared.then(result => result.blob) })]);
-      $("#status").textContent = "Your image has been copied.";
-    } else {
-      const { blob, missing } = await prepared;
-      if (action === "share") {
-        await navigator.share({ title: `My Games of the Year ${year}`, files: [new File([blob], `my-games-of-the-year-${year}.png`, { type: "image/png" })] });
-        $("#status").textContent = "Your image has been shared.";
-      } else {
-        const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `my-games-of-the-year-${year}.png`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-        $("#status").textContent = missing ? "Your picks have been downloaded. Some artwork was unavailable and uses a placeholder." : "Your picks have been downloaded.";
-      }
-    }
-  } catch (error) { $("#status").textContent = error.name === "AbortError" ? "" : error.message || "Could not prepare your picks. Please try again."; }
+    const { blob, missing } = await prepareShareImage();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url; link.download = `my-games-of-the-year-${year}.png`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+    $("#status").textContent = missing ? "Your picks have been downloaded. Some artwork was unavailable and uses a placeholder." : "Your picks have been downloaded.";
+  } catch (error) { $("#status").textContent = error.message || "Could not prepare your picks. Please try again."; }
   finally { downloading = false; button.disabled = !canShare(); button.removeAttribute("aria-busy"); button.querySelector("span").textContent = "Share your picks"; }
 });
 

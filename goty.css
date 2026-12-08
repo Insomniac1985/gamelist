@@ -29,9 +29,6 @@
 .goty-heading-actions .download-icon { width:18px; height:18px; flex:none; stroke:currentColor; }
 .goty-heading-actions .platform-logo-menu { min-width:100%; }
 .goty-heading-actions .platform-logo-option { min-height:36px; }
-.goty-share-control { width:auto; flex:none; }
-.goty-share-control .goty-share-menu { left:auto; right:0; width:max-content; max-width:240px; }
-.goty-share-menu button:disabled { opacity:.45; }
 .goty-section .goty-picks-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
 .goty-help { color:var(--muted); font-size:12px; line-height:1.8; }
 .goty-help a { color:var(--accent-2); }
@@ -84,6 +81,6 @@
 @media(max-width:400px) { .goty-results { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(prefers-reduced-motion:reduce) { .goty-hero-ring { animation:none; } }
 
-@media(max-width:600px) { .goty-heading-actions { display:grid; grid-template-columns:auto minmax(0,1fr); width:100%; margin-left:0; } .goty-theme-field { width:100%; } .goty-heading-actions .goty-share-control { grid-column:1 / -1; justify-self:end; } }
+@media(max-width:600px) { .goty-heading-actions { display:grid; grid-template-columns:auto minmax(0,1fr); width:100%; margin-left:0; } .goty-theme-field { width:100%; } .goty-heading-actions #download { grid-column:1 / -1; justify-self:end; } }
 
 @media(max-width:600px) { .goty-category-options { grid-template-columns:minmax(0,1fr); } .goty-heading-title { width:100%; } }

@@ -110,23 +110,12 @@ try {
   await waitSections(8); await preview.locator('[data-choose="disappointment"]').click(); await page.locator("#search").fill("Award GOTY 2"); await page.getByRole("button", { name: /Award GOTY 2/ }).click();
   await page.waitForFunction(() => ![...document.querySelectorAll("#heroRing img")].some(image => image.src.includes("nominee-2")));
   await page.evaluate(() => { const original = window.htmlToImage.toPng; window.htmlToImage.toPng = async (node, options) => { window.lastExport = { text: node.innerText, sections: node.querySelectorAll(".goty-export-card").length, removeButtons: node.querySelectorAll("[data-remove-category]").length, title: node.querySelector("h1").textContent }; return original(node, options); }; });
-  await page.locator("#download").hover();
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Download image", exact: true }).click()]); assert.equal(await download.failure(), null);
+  assert.equal(await page.locator("#shareMenu").count(), 0);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#download").click()]); assert.equal(await download.failure(), null);
   const png = await readFile(await download.path()); assert.equal(png.readUInt32BE(16), 1920); assert.equal(png.readUInt32BE(20), 1080);
   const output = await page.evaluate(() => window.lastExport);
   assert.equal(output.title, "My Games of the Year 2026"); assert.equal(output.removeButtons, 0); assert.ok(output.sections <= 8);
   assert.match(output.text, /My custom pick/); assert.match(output.text, /Example Studio \/ Example Publisher/); assert.match(output.text, /2020/); assert.match(output.text, /Generated with:/); assert.ok(output.text.includes(origin.replace(/^https?:\/\//, "") + "/goty"));
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { write: async items => { const blob = await items[0].getType("image/png"); window.copiedImage = { type: blob.type, size: blob.size }; } } });
-    Object.defineProperty(navigator, "share", { configurable: true, value: async data => { window.sharedImage = { title: data.title, type: data.files[0].type, size: data.files[0].size }; } });
-  });
-  await page.locator("#download").hover(); await page.getByRole("menuitem", { name: "Copy image", exact: true }).click();
-  await page.waitForFunction(() => window.copiedImage?.size > 0);
-  assert.equal(await page.evaluate(() => window.copiedImage.type), "image/png");
-  await page.locator("#status").filter({ hasText: "Your image has been copied." }).waitFor();
-  await page.mouse.move(0, 0); await page.locator("#download").hover(); await page.getByRole("menuitem", { name: "Share image…", exact: true }).click();
-  await page.waitForFunction(() => window.sharedImage?.size > 0);
-  assert.equal(await page.evaluate(() => window.sharedImage.title), "My Games of the Year 2026");
   await page.reload(); await waitSections(8); assert.equal(await preview.locator('[data-choose="singleplayer"]').count(), 0);
   assert.equal(await page.locator("#download").isDisabled(), false);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("gamelist:public-goty:v1")).categoryStates["2026"].custom.length), 3);
@@ -142,9 +131,8 @@ try {
     assert.equal(await page.locator('#mobilePicks [data-remove-category="fun"]').count(), 0);
     assert.equal(await page.locator(".goty-host-button span").isVisible(), false);
     assert.equal((await page.locator(".goty-host-button").boundingBox()).width, 42);
-    await page.locator("#download").click();
-    await page.getByRole("menuitem", { name: "Download image", exact: true }).waitFor({ state: "visible" });
-    await page.keyboard.press("Escape");
+    const [mobileDownload] = await Promise.all([page.waitForEvent("download"), page.locator("#download").click()]);
+    assert.equal(await mobileDownload.failure(), null);
   }
   await page.locator('#mobilePicks [data-pick="fun"]').click(); await page.locator("#closePicker").click();
   await page.locator('#mobilePicks [data-remove-category="award-art"]').click(); assert.equal(await page.locator("#mobilePicks [data-pick]").count(), 7);
