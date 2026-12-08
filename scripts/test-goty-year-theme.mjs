@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { gameOfTheYearExportCss } from "../goty-export-style.js";
 import { gotyThemeForYear, gotyYearForDate, normalizeGotyYearThemes } from "../goty-theme.js";
 import { normalizeThemeSettings } from "../theme-system.js";
 
@@ -23,4 +24,7 @@ for (const [date, expected] of [["2026-12-31", "2026"], ["2027-01-01", "2026"], 
   assert.equal(actual, expected);
   assert.equal(Boolean(gotyThemeForYear(settings, actual).gotyYearTheme), expected === "2026");
 }
+const exportCss = theme => gameOfTheYearExportCss({ theme, main: theme.mainColor, accent: theme.accentColor, gradient: theme.gradientColor, bg: theme.backgroundImage, glowPrimary: theme.mainColor, glowSecondary: theme.accentColor });
+assert.ok(exportCss(themed).includes("linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2))"), "Yearly backgrounds are slightly darkened in the shared normal/public export CSS");
+assert.ok(!exportCss(gotyThemeForYear(settings, "2027")).includes("linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2))"), "Default backgrounds keep their brightness");
 console.log("GOTY yearly themes: 2026 palette/background, exact-year fallback, January 1–14 rollover, force-default, configurable array and non-mutating settings passed.");

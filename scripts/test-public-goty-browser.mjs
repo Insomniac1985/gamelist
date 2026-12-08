@@ -42,9 +42,8 @@ try {
   assert.equal(await page.locator("#reset,#year,select,#suggestionNote").count(), 0);
   assert.ok(!(await page.locator("body").innerText()).includes("Ready to share"));
   assert.match(await page.locator(".goty-help").first().innerText(), /Search any game you played this year, new or old\./);
-  assert.equal(await page.locator("#themeValue").textContent(), "GameAwards 2026");
+  assert.equal(await page.locator("#themeControl,#themeTrigger,#themeMenu").count(), 0);
   assert.equal(await page.locator("#pickingViewport").evaluate(el => getComputedStyle(el).borderRadius), "16px");
-  assert.equal((await page.locator("#themeTrigger").boundingBox()).height, 36);
   assert.equal(await page.locator(".brand span").textContent(), "Example's Gamelist");
   assert.equal(await page.getByRole("link", { name: /Host your Gamelist/ }).locator(".github-icon").count(), 1);
   const hostActions = await page.locator(".goty-top-actions").evaluate(el => [...el.children].map(node => node.id || node.tagName)); assert.deepEqual(hostActions, ["localSoundToggle", "A"]);
@@ -71,11 +70,7 @@ try {
   assert.equal(await preview.locator(".goty-export-card").first().evaluate(el => getComputedStyle(el).borderTopWidth), "2px");
   assert.equal(await page.locator("#heroRing").evaluate(el => getComputedStyle(el).animationIterationCount), "infinite");
   assert.ok((await page.locator("#heroRing img").evaluateAll(images => images.map(img => img.src))).every(src => src.includes("nominee-") && !src.includes("nominee-6")), "Hero uses award nominees and excludes the host's disappointment");
-  const pageStyle = await page.locator(".backdrop").evaluate(el => getComputedStyle(el).backgroundImage);
-  await page.locator("#themeTrigger").click(); await page.getByRole("option", { name: "Default", exact: true }).click();
-  await page.waitForFunction(() => { const frame = document.querySelector("#pickingPoster"); const title = frame.contentDocument?.querySelector("h1"); return title && getComputedStyle(title).backgroundImage.includes("103, 58, 183"); });
-  await page.locator("#themeTrigger").click(); await page.getByRole("option", { name: "GameAwards 2026", exact: true }).click();
-  assert.equal(await page.locator(".backdrop").evaluate(el => getComputedStyle(el).backgroundImage), pageStyle);
+  assert.match(await preview.locator("h1").evaluate(el => getComputedStyle(el).backgroundImage), /242, 163, 102/);
   const openCategoryList = async () => {
     if (await page.locator("#mobilePicks").isVisible()) await page.locator("#mobilePicks [data-add-category]").click();
     else await preview.locator("[data-add-category]").click();
@@ -136,6 +131,12 @@ try {
     assert.equal(await page.locator('#mobilePicks [data-remove-category="fun"]').count(), 0);
     assert.equal(await page.locator(".goty-host-button span").isVisible(), false);
     assert.equal((await page.locator(".goty-host-button").boundingBox()).width, 42);
+    const layout = await page.evaluate(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const title = box("#picksHeading"), count = box("#pickCount"), button = box("#download");
+      return { sameLine: Math.abs((count.top + count.bottom - title.top - title.bottom) / 2) <= 2, title: { top: title.top, bottom: title.bottom }, count: { top: count.top, bottom: count.bottom }, fixed: getComputedStyle(document.querySelector("#download")).position, right: innerWidth - button.right, bottom: innerHeight - button.bottom };
+    });
+    assert.equal(layout.sameLine, true, JSON.stringify(layout)); assert.equal(layout.fixed, "fixed"); assert.equal(layout.right, 18); assert.equal(layout.bottom, 18);
     const [mobileDownload] = await Promise.all([page.waitForEvent("download"), page.locator("#download").click()]);
     assert.equal(await mobileDownload.failure(), null);
   }

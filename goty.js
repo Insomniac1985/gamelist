@@ -1,8 +1,8 @@
-import { applySiteTheme, normalizeThemeSettings } from "./theme-system.js";
+import { applySiteTheme } from "./theme-system.js";
 import { AWARD_NOMINEES } from "./goty-data.js";
 import { publicGotyPoster, waitForPublicPoster, publicPosterPngBlob } from "./goty-poster.js";
 import { normalizeCategoryState, categoryCatalog, activeCategories, cleanCategoryTitle, MAX_GOTY_CATEGORIES, MAX_CUSTOM_CATEGORIES } from "./goty-category-state.js";
-import { gotyYearForDate, gotyThemeForYear, normalizeGotyYearThemes } from "./goty-theme.js";
+import { gotyYearForDate, gotyThemeForYear } from "./goty-theme.js";
 import { bindCardHoverSounds, setSoundsDisabled, setSessionSoundsEnabled, getSoundStatus } from "./card-hover-sound.js";
 import { loadSvgAssets, svgAsset } from "./svg-assets.js";
 
@@ -12,8 +12,10 @@ const readStored = key => { try { return JSON.parse(localStorage.getItem(key) ||
 const saved = readStored(STORAGE_KEY) || {};
 let site = readStored("gamelist:settings:v1") || {};
 const year = gotyYearForDate();
-let themeStyle = saved.imageThemeVersion === 2 && saved.themeYear === year && saved.themeStyle === "default" ? "default" : year;
-const imageSettings = () => ({ ...site, theme: themeStyle === year ? "custom" : site.theme, customTheme: themeStyle === year ? gotyThemeForYear({ ...site, gotyForceDefaultTheme: false }, year) : normalizeThemeSettings(site) });
+const imageSettings = () => {
+  const theme = gotyThemeForYear(site, year);
+  return { ...site, theme: theme.gotyYearTheme ? "custom" : site.theme, customTheme: theme };
+};
 const years = saved.years && typeof saved.years === "object" && !Array.isArray(saved.years) ? saved.years : {};
 const categoryStates = saved.categoryStates && typeof saved.categoryStates === "object" ? saved.categoryStates : {};
 let categoryState = normalizeCategoryState(categoryStates[year]);
@@ -46,52 +48,11 @@ const coverUrl = game => {
   } catch { return ""; }
 };
 
-syncThemeOptions();
 
 function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ year, themeStyle, themeYear: year, imageThemeVersion: 2, years, categoryStates: { ...categoryStates, [year]: categoryState } })); }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ year, years, categoryStates: { ...categoryStates, [year]: categoryState } })); }
   catch { $("#status").textContent = "Device storage is unavailable. You can still download your image."; }
 }
-
-function syncThemeOptions() {
-  const annual = normalizeGotyYearThemes(site.gotyYearThemes).find(row => row.year === year);
-  if (!annual || themeStyle !== year) themeStyle = "default";
-  const choices = [{ value: "default", label: "Default" }, ...(annual ? [{ value: year, label: `GameAwards ${year}` }] : [])];
-  $("#themeValue").textContent = choices.find(choice => choice.value === themeStyle).label;
-  $("#themeMenu").innerHTML = choices.map(choice => `<button type="button" class="platform-logo-option ${choice.value === themeStyle ? "is-selected" : ""}" role="option" tabindex="-1" data-theme="${choice.value}" aria-selected="${choice.value === themeStyle}"><span class="platform-logo-choice platform-generic"><span class="platform-logo-choice-label">${html(choice.label)}</span></span></button>`).join("");
-}
-
-function closeThemeMenu() {
-  $("#themeControl").classList.remove("is-open");
-  $("#themeTrigger").setAttribute("aria-expanded", "false");
-}
-
-$("#themeTrigger").addEventListener("click", () => {
-  const open = $("#themeControl").classList.toggle("is-open");
-  $("#themeTrigger").setAttribute("aria-expanded", String(open));
-});
-$("#themeMenu").addEventListener("click", event => {
-  const option = event.target.closest("[data-theme]");
-  if (!option) return;
-  themeStyle = option.dataset.theme;
-  closeThemeMenu(); syncThemeOptions(); save(); render();
-  $("#themeTrigger").focus();
-});
-document.addEventListener("pointerdown", event => { if (!$("#themeControl").contains(event.target)) closeThemeMenu(); });
-$("#themeControl").addEventListener("focusout", event => { if (!$("#themeControl").contains(event.relatedTarget)) closeThemeMenu(); });
-$("#themeControl").addEventListener("keydown", event => {
-  const options = [...$("#themeMenu").querySelectorAll("[role=option]")];
-  if (event.key === "Escape") { event.preventDefault(); closeThemeMenu(); $("#themeTrigger").focus(); return; }
-  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-  event.preventDefault();
-  $("#themeControl").classList.add("is-open"); $("#themeTrigger").setAttribute("aria-expanded", "true");
-  let index = options.indexOf(document.activeElement);
-  if (event.key === "Home") index = 0;
-  else if (event.key === "End") index = options.length - 1;
-  else if (index < 0) index = event.key === "ArrowDown" ? 0 : options.length - 1;
-  else index = (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
-  options[index]?.focus();
-});
 
 function applyTheme() {
   applySiteTheme(site);
@@ -149,7 +110,6 @@ function render() {
         window.scrollBy({ top: event.deltaY * unit, behavior: "instant" });
         $("#pickingViewport").scrollBy({ left: event.deltaX * unit, behavior: "instant" });
       }, { passive: false });
-      node.ownerDocument.addEventListener("pointerdown", () => { closeThemeMenu(); }, { passive: true });
       bindCardHoverSounds(node.ownerDocument);
       resizePickingPoster();
     } catch { if (generation === previewGeneration) $("#status").textContent = "Could not prepare your image. Change a category to try again."; }
@@ -352,7 +312,7 @@ fetch("/version.json", { cache: "no-store" }).then(response => response.ok ? res
 }).catch(() => {});
 
 // Read the same published theme as the main page, including for first-time
-// visitors. Public picks and the preset choice remain in their separate storage.
+// visitors. Public picks remain in their separate device storage.
 (async () => {
   try {
     const data = await window.gotySiteReady;
@@ -361,7 +321,6 @@ fetch("/version.json", { cache: "no-store" }).then(response => response.ok ? res
     site = data.settings;
     const excludedId = site.gameOfTheYear?.[year]?.picks?.disappointment;
     hostDisappointment = (data.games || []).find(game => String(game.id) === String(excludedId)) || null;
-    syncThemeOptions();
     applyTheme();
     render();
   } catch { /* Local settings also support offline previews. */ }
