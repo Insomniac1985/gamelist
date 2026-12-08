@@ -32,7 +32,8 @@ async function tintLogo(src, color) {
   } catch { return src; }
 }
 
-export async function publicGotyPoster({ year, rows, settings, coverUrl }) {
+export async function publicGotyPoster({ year, rows, settings, coverUrl, interactive = false }) {
+  if (rows.length > 8) throw new Error("Choose up to 8 categories for your image.");
   const theme = resolveSiteTheme(settings);
   const main = theme.mainColor;
   const accent = theme.accentColor;
@@ -41,12 +42,11 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl }) {
     || await inlineImage(`/assets/backgrounds/backdrop${theme.mode === "light" ? "_light" : ""}.png`);
   const logoSource = await inlineImage(theme.icon || "/assets/branding/Icon.png") || await inlineImage("/assets/branding/Icon.png");
   const logo = theme.gotyYearTheme ? await tintLogo(logoSource, main) : logoSource;
-  const covers = await Promise.all(rows.map(row => inlineImage(coverUrl(row.game))));
-  const topCount = Math.ceil(rows.length / 2);
+  const covers = await Promise.all(rows.map(row => row.game ? inlineImage(coverUrl(row.game)) : ""));
   const css = gameOfTheYearExportCss({ theme, main, accent, gradient: theme.gradient ? theme.gradientColor : main, bg: background, glowPrimary: sourceColor(theme.glowPrimary), glowSecondary: sourceColor(theme.glowSecondary) });
   const cards = rows.map((row, index) => {
     const cover = covers[index];
-    const game = row.game;
+    const game = row.game || { title: "Choose your pick" };
     const studio = [game.developer, game.publisher && game.publisher !== game.developer ? game.publisher : ""].filter(Boolean).join(" / ");
     const genres = Array.isArray(game.genres) ? game.genres : String(game.genres || "").split(",");
     const tags = [...new Set([...genres, ...(Array.isArray(game.tags) ? game.tags : [])].map(tag => String(tag).trim()).filter(Boolean))].slice(0, 2);
@@ -54,21 +54,24 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl }) {
     const olderYear = /^\d{4}$/.test(String(releaseYear)) && Number(releaseYear) < Number(year) ? releaseYear : "";
     // Keep the normal GOTY cover, blurred artwork, panel and title styling.
     // Public picks have no collection metadata, completion data or KPI panels.
-    return `<div class="goty-export-item">
+    return `<div class="goty-export-item"${interactive ? ` data-category="${escape(row.key)}"` : ""}>
       <strong class="goty-export-category">${escape(row.label)}</strong>
-      <article class="goty-export-card">
+      <article class="goty-export-card"${interactive ? ` role="button" tabindex="0" data-choose="${escape(row.key)}" aria-label="${escape(row.label + ': ' + (row.game?.title || 'Choose a game'))}"` : ""}>
         ${cover ? `<img class="goty-export-card-bg" src="${escape(cover)}" alt="">` : ""}
-        <div class="goty-export-cover-wrap">${cover ? `<img class="goty-export-cover" src="${escape(cover)}" alt="">` : '<span class="goty-export-cover goty-export-cover-fallback"></span>'}</div>
+        <div class="goty-export-cover-wrap">${cover ? `<img class="goty-export-cover" src="${escape(cover)}" alt="">` : `<span class="goty-export-cover goty-export-cover-fallback">${interactive && !row.game ? '<span class="goty-export-add">+</span>' : ""}</span>`}</div>
         <div class="goty-export-info"><h2>${escape(game.title)}</h2>${studio ? `<p>${escape(studio)}</p>` : ""}
           ${tags.length ? `<div class="goty-export-pills goty-export-tag-pills">${tags.map(tag => `<span class="goty-export-pill goty-export-tag">${escape(tag)}</span>`).join("")}</div>` : ""}
         </div>
         ${olderYear ? `<div class="goty-export-card-meta"><span class="goty-export-release-year">${escape(olderYear)}</span></div>` : ""}
       </article>
+      ${interactive && row.key !== "fun" ? `<button type="button" class="icon-button goty-export-remove" data-remove-category="${escape(row.key)}" data-sound-action="delete" aria-label="Remove ${escape(row.label)} category">×</button>` : ""}
     </div>`;
   });
+  if (interactive && rows.length < 8) cards.push(`<div class="goty-export-item"><button class="goty-export-card goty-export-add-section" type="button" data-add-category aria-label="Add categories"><span aria-hidden="true">+</span><span class="goty-export-add-label">Add category</span></button></div>`);
+  const topCount = Math.ceil(cards.length / 2);
   const cardRows = [cards.slice(0, topCount), cards.slice(topCount)].filter(items => items.length).map(items => `<div class="goty-export-row">${items.join("")}</div>`).join("");
   return {
-    missing: rows.some((row, index) => row.game.cover && !covers[index]),
+    missing: rows.some((row, index) => row.game?.cover && !covers[index]),
     markup: `<!doctype html><html><head><base href="${escape(location.origin)}/"><link rel="stylesheet" href="/styles.css"><style>
       html,body{margin:0;width:1920px;height:1080px;overflow:hidden} ${css}
       .goty-export-head{min-height:120px}
@@ -76,6 +79,18 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl }) {
       .goty-export-grid{display:flex;flex-direction:column;justify-content:center;gap:18px;height:710px;width:100%;margin-top:0}
       .goty-export-row{display:flex;justify-content:center;justify-content:safe center;gap:26px;flex:none;width:100%}
       .goty-export-item{width:435px;height:346px;flex:0 0 435px}
+      .goty-export-item{position:relative}
+      .goty-export-card[role=button]{cursor:pointer}
+      .goty-export-card{border-width:2px}
+      .goty-export-add-section{position:absolute;top:42px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;width:435px;height:304px;background:#303033;color:#fff;font:700 72px/1 monospace;cursor:pointer}
+      .goty-export-add-section::after{display:none}
+      .goty-export-add-label{font:700 22px/1.3 "Cascadia Code",monospace}
+      .goty-export-card[role=button]:focus-visible{outline:3px solid ${main};outline-offset:3px}
+      .goty-export-card[role=button]:hover{border-color:${main}}
+      .goty-export-cover-fallback{position:relative;background:#303033}
+      .goty-export-add{position:absolute;inset:0;display:grid;place-items:center;font:700 72px/1 monospace;color:#fff}
+      .goty-export-remove{position:absolute;right:10px;top:50px;z-index:5;width:48px;height:48px;font-size:30px;color:${theme.mode === "light" ? "#151925" : "#f6f7fb"};background:${theme.mode === "light" ? "#e8edf5" : "#161619"}}
+      .goty-export-remove:hover{background:${theme.mode === "light" ? "#d8dee8" : "#303138"}}
       .goty-export-poster footer{max-width:1796px}
       .goty-export-poster footer span{overflow-wrap:anywhere;white-space:normal}
     </style></head><body><div class="goty-export-poster">
@@ -95,6 +110,10 @@ export async function waitForPublicPoster(frame, markup) {
   const title = doc.querySelector(".goty-export-head h1");
   let titleSize = Number.parseFloat(getComputedStyle(title).fontSize);
   while (title.scrollWidth > title.clientWidth + 1 && titleSize > 28) title.style.fontSize = `${--titleSize}px`;
+  for (const label of doc.querySelectorAll(".goty-export-category")) {
+    let size = Number.parseFloat(getComputedStyle(label).fontSize);
+    while (label.scrollWidth > label.clientWidth + 1 && size > 12) label.style.fontSize = `${--size}px`;
+  }
   for (const row of doc.querySelectorAll(".goty-export-row")) {
     const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
     const width = [...row.children].reduce((total, item) => total + item.getBoundingClientRect().width, 0) + gap * Math.max(0, row.children.length - 1);
@@ -107,4 +126,10 @@ export async function downloadPublicPoster(frame, filename) {
   const poster = frame.contentDocument.querySelector(".goty-export-poster");
   const url = await window.htmlToImage.toPng(poster, { width: 1920, height: 1080, pixelRatio: 1, cacheBust: false });
   const link = document.createElement("a"); link.href = url; link.download = filename; document.body.append(link); link.click(); link.remove();
+}
+
+export async function publicPosterPngBlob(frame) {
+  const poster = frame.contentDocument.querySelector(".goty-export-poster");
+  const url = await window.htmlToImage.toPng(poster, { width: 1920, height: 1080, pixelRatio: 1, cacheBust: false });
+  return (await fetch(url)).blob();
 }
