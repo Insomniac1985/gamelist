@@ -42,6 +42,7 @@ function updateMobileHeader() {
   const hidden = mobileLayout.matches && scrollY >= 120 && !mobileHeader.contains(document.activeElement);
   mobileHeader.classList.toggle("is-scroll-hidden", hidden);
   mobileHeader.inert = hidden;
+  syncDownloadVisibility();
 }
 window.addEventListener("scroll", () => {
   if (headerScrollScheduled) return;
@@ -54,6 +55,9 @@ const html = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;
 const picks = () => years[year] && typeof years[year] === "object" ? years[year] : (years[year] = {});
 const selected = () => activeCategories(categoryState).filter(([key]) => picks()[key]?.title);
 const canShare = () => Boolean(picks().fun?.title) && selected().length <= MAX_GOTY_CATEGORIES;
+function syncDownloadVisibility() {
+  $("#download").hidden = !canShare() || (mobileLayout.matches && !mobileHeader.classList.contains("is-scroll-hidden"));
+}
 const definition = key => categoryCatalog(categoryState).find(([id]) => id === key);
 const coverUrl = game => {
   try {
@@ -98,11 +102,12 @@ function render() {
   shareRevision++; cachedShare = null;
   $("#pickCount").textContent = `${selected().length} / ${MAX_GOTY_CATEGORIES}`;
   $("#download").disabled = downloading || !canShare();
-  $("#status").textContent = canShare() ? "" : "Pick your most fun game to share your image.";
+  syncDownloadVisibility();
+  $("#status").textContent = "";
   renderHero();
   $("#mobilePicks").innerHTML = activeCategories(categoryState).map(([key, label]) => {
     const game = picks()[key]; const cover = game && coverUrl(game);
-    return `<article class="goty-card goty-mobile-card"><button class="goty-category-choice" type="button" data-pick="${html(key)}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}"><span class="goty-category">${html(label)}</span><span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span><strong class="goty-pick-title">${html(game?.title || "Choose your pick")}</strong></button>${key !== "fun" ? `<button class="icon-button goty-remove" type="button" data-remove-category="${html(key)}" aria-label="${game ? "Clear " + html(game.title) + " from " + html(label) : "Remove " + html(label) + " category"}" data-sound-action="delete">×</button>` : ""}</article>`;
+    return `<article class="goty-card goty-mobile-card${game ? "" : " goty-mobile-empty"}"><button class="goty-category-choice" type="button" data-pick="${html(key)}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}"><span class="goty-category">${html(label)}</span><span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span><strong class="goty-pick-title">${html(game?.title || "Choose your pick")}</strong></button>${key !== "fun" ? `<button class="icon-button goty-remove" type="button" data-remove-category="${html(key)}" aria-label="${game ? "Clear " + html(game.title) + " from " + html(label) : "Remove " + html(label) + " category"}" data-sound-action="delete">×</button>` : ""}</article>`;
   }).join("") + (categoryState.active.length < MAX_GOTY_CATEGORIES ? '<article class="goty-card goty-mobile-card goty-add-card"><button class="goty-category-choice" type="button" data-add-category aria-label="Add categories"><span class="goty-cover goty-empty-cover"><span class="goty-add-content"><span class="goty-add-plus" aria-hidden="true">+</span><span>Add category</span></span></span></button></article>' : "");
   const generation = ++previewGeneration;
   if (mobileLayout.matches) return;
