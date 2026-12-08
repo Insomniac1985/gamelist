@@ -2,35 +2,30 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ff0039">
-  <meta name="description" content="Pick your games of the year, choose your colors, and download your own GOTY image. No account needed.">
+  <meta name="description" content="Pick your games of the year, choose a theme, and download your own GOTY image. No account needed.">
   <title>My Games of the Year · Gamelist</title>
   <link rel="icon" href="/assets/branding/Icon.png">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/goty.css">
+  <script defer src="/assets/vendor/html-to-image.min.js"></script>
   <script type="module" src="/goty.js"></script>
 </head>
 <body class="goty-landing">
-  <header class="goty-nav"><a class="brand" href="/"><img src="/assets/branding/Icon.png" width="34" height="34" alt=""><span>Gamelist</span></a><a class="ghost-button" href="/">Explore Gamelist ↗</a></header>
+  <div class="backdrop" aria-hidden="true"></div>
+  <header class="goty-nav"><a class="brand" href="/"><img class="brand-mark" src="/assets/branding/Icon.png" width="34" height="34" alt=""><span>Gamelist</span></a><a class="ghost-button goty-host-button" href="https://github.com/ShabiiEXE/Gamelist#readme" target="_blank" rel="noopener noreferrer">Host your Gamelist <span aria-hidden="true">↗</span></a></header>
   <main class="goty-shell">
     <section class="goty-intro">
       <p class="goty-eyebrow">YOUR YEAR. YOUR PICKS.</p>
       <h1>My Games of the Year <span id="headingYear"></span></h1>
-      <p>Celebrate the games that stayed with you. Choose your favorites, make it your color, and share your year in games.</p>
+      <p>Celebrate the games that stayed with you. Pick your favorites, choose a theme, and share your year in games.</p>
       <span class="goty-note">No account needed · Saved on this device · Free PNG download</span>
     </section>
     <section class="goty-controls glass" aria-label="Customize your image">
       <label>Year<select id="year" aria-label="Year"></select></label>
-      <label>Theme color<input id="color" type="color" value="#ff0039"></label>
-      <div class="goty-swatches" aria-label="Theme colors">
-        <button type="button" data-color="#ff0039" style="--swatch:#ff0039" aria-label="Red"></button>
-        <button type="button" data-color="#005cff" style="--swatch:#005cff" aria-label="Blue"></button>
-        <button type="button" data-color="#9b65ff" style="--swatch:#9b65ff" aria-label="Purple"></button>
-        <button type="button" data-color="#16b98d" style="--swatch:#16b98d" aria-label="Green"></button>
-        <button type="button" data-color="#ef9d22" style="--swatch:#ef9d22" aria-label="Gold"></button>
-      </div>
-      <label>Appearance<select id="mode"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+      <label>Theme<select id="theme" aria-label="Theme"><option value="default">Default</option></select></label>
       <button class="primary-button" type="button" id="download" disabled>Download PNG ↓</button>
     </section>
     <div class="goty-workspace">
@@ -41,12 +36,19 @@
         <button id="reset" type="button" class="ghost-button">Clear this year’s picks</button>
       </section>
       <section class="goty-preview-panel" aria-label="Your downloadable image">
-        <div class="goty-panel-head"><h2>Your image</h2><span>1600 × 1400 PNG</span></div>
-        <canvas id="poster" width="1600" height="1400" role="img" aria-label="Preview of your games of the year image"></canvas>
+        <div class="goty-panel-head"><h2>Your image</h2><span>1920 × 1080 PNG</span></div>
+        <div class="goty-poster-preview"><iframe id="poster" title="Preview of your games of the year image" sandbox="allow-same-origin"></iframe></div>
         <p id="status" role="status" aria-live="polite">Choose a category to start your image.</p>
       </section>
     </div>
-    <footer class="goty-footer">Made with <a href="/">Gamelist</a> · Game data and artwork from <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a></footer>
+    <div class="goty-footer">
+      <footer class="site-footer" aria-label="Site information">
+        <button id="footerVersion" type="button" title="Refresh page">Version -</button>
+        <span class="footer-separator" aria-hidden="true">·</span>
+        <a class="footer-credit" href="https://x.com/Shabii_exe" target="_blank" rel="noreferrer"><span>Gamelist by Shabii</span><span class="footer-credit-logo" aria-hidden="true"></span></a>
+      </footer>
+      <p class="goty-igdb-credit">Game data and artwork from <a href="https://www.igdb.com/" target="_blank" rel="noopener noreferrer">IGDB</a></p>
+    </div>
   </main>
   <dialog id="picker" class="goty-search-dialog">
     <div class="goty-search-head"><h2 id="pickerTitle">Choose a game</h2><button id="closePicker" class="icon-button" type="button" aria-label="Close game picker">×</button></div>

@@ -431,6 +431,8 @@ const STRINGS = {
     "Mass cover add": "Añadir carátulas en masa",
     "Force cache on page load": "Forzar caché al cargar la página",
     "Always show Game of the year": "Mostrar siempre Juego del año",
+    "Force default GOTY theme": "Forzar tema predeterminado de GOTY",
+    "Use your default theme instead of the yearly GOTY theme": "Usar tu tema predeterminado en lugar del tema anual de GOTY",
     "Game of the year": "Juego del año",
     "My GOTYs {year}": "Mis GOTY {year}",
     "Games of the year": "Juegos del año",
