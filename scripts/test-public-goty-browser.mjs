@@ -35,9 +35,15 @@ try {
   assert.equal(await page.locator("#picksHeading").innerText(), "Make your picks");
   assert.match(await page.locator("#picksHeading").evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
   assert.equal(await preview.locator('[data-remove-category="fun"]').count(), 0);
+  await preview.locator('[data-remove-category="singleplayer"]').hover();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("#pickingPoster").contentDocument.querySelector('[data-remove-category="singleplayer"]')).backgroundColor === "rgb(242, 163, 102)");
+  const desktopRemove = await preview.locator('[data-remove-category="singleplayer"]').boundingBox();
+  const desktopCard = await preview.locator('[data-choose="singleplayer"]').boundingBox();
+  assert.ok(desktopRemove.y + desktopRemove.height <= desktopCard.y, "Desktop delete button sits above the card beside the category title");
   assert.equal(await preview.locator('[data-add-category]').innerText(), "+\nAdd category");
   assert.equal(await preview.locator('[data-add-category]').evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
   assert.equal(await preview.locator('.goty-export-cover-fallback').first().evaluate(el => getComputedStyle(el).backgroundImage), "none");
+  assert.equal(await page.locator("#download").evaluate(el => getComputedStyle(el).position), "fixed");
   assert.equal(await page.locator("#pickCount").textContent(), "0 / 8"); assert.equal(await page.locator("#download").isDisabled(), true);
   assert.equal(await page.locator("#reset,#year,select,#suggestionNote").count(), 0);
   assert.ok(!(await page.locator("body").innerText()).includes("Ready to share"));
@@ -55,6 +61,8 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("#heroRing img").length === 5 && [...document.querySelectorAll("#heroRing img")].every(img => img.naturalWidth > 0));
   const hero = await page.locator("#heroArt").boundingBox(); assert.ok(hero.width >= 500 && hero.height >= 320);
   assert.equal(await page.locator(".goty-hero-trophy svg").count(), 1);
+  assert.match(await page.locator(".goty-hero-cover").first().evaluate(el => getComputedStyle(el, "::after").backgroundImage), /linear-gradient/);
+  assert.equal(await page.locator(".goty-hero-cover img").first().evaluate(el => getComputedStyle(el).backfaceVisibility), "hidden");
   assert.equal(await page.locator(".goty-hero-trophy").evaluate(el => getComputedStyle(el).color), "rgb(255, 233, 133)");
   const sources = await page.locator("#heroRing img").evaluateAll(images => images.map(img => img.src));
   assert.equal(new Set(sources).size, sources.length);
@@ -124,6 +132,7 @@ try {
     assert.equal(await page.locator("#mobilePicks > .goty-card").count(), 8);
     assert.equal(await page.locator("#mobilePicks").evaluate(el => getComputedStyle(el).borderTopWidth), "0px");
     await page.waitForFunction(() => { const cover = document.querySelector("#mobilePicks .goty-empty-cover"); return cover && getComputedStyle(cover).backgroundImage === "none"; });
+    assert.equal(await page.locator("main.shell").evaluate(el => { const reference = document.createElement("main"); reference.className = "shell"; document.body.append(reference); const expected = getComputedStyle(reference).paddingLeft, actual = getComputedStyle(el).paddingLeft; reference.remove(); return actual === expected; }), true, "Uses the homepage shell margins");
     const cards = await page.locator("#mobilePicks > .goty-card").evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y }; }));
     assert.ok(cards[1].x > cards[0].x && Math.abs(cards[1].y - cards[0].y) < 1 && cards[2].y > cards[0].y, `Two columns at ${width}px: ${JSON.stringify(cards.slice(0, 3))}`);
     const overflow = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth, nodes: [...document.body.querySelectorAll("*")].filter(node => node.getBoundingClientRect().right > innerWidth + 1).map(node => ({ tag: node.id || node.className || node.tagName, text: node.textContent.slice(0, 60), parent: node.parentElement.className, right: node.getBoundingClientRect().right })).slice(0, 10) }));
@@ -153,8 +162,29 @@ try {
     assert.equal(await page.locator("#search").evaluate(el => el === document.activeElement && el.autofocus), true, `${key} starts typing immediately`);
     await page.locator("#closePicker").click();
   }
+  await page.locator(`#mobilePicks [data-remove-category="${customKey}"]`).click();
+  assert.equal(await page.locator(`#mobilePicks [data-pick="${customKey}"]`).count(), 1, "First X click keeps the category");
+  assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem("gamelist:public-goty:v1")).years["2026"][key] || null, customKey), null, "First X click clears the game");
+  await page.locator("#heroArt").scrollIntoViewIfNeeded();
+  const touch = await page.context().newCDPSession(page);
+  const heroBox = await page.locator("#heroArt").boundingBox();
+  const swipe = async dx => {
+    const x = heroBox.x + heroBox.width / 2, y = heroBox.y + heroBox.height / 2;
+    await touch.send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[{x,y}] });
+    const before = await page.locator("#heroRing").evaluate(el => Number(el.getAnimations()[0].currentTime));
+    await touch.send("Input.dispatchTouchEvent", { type:"touchMove", touchPoints:[{x:x+dx,y}] });
+    const after = await page.locator("#heroRing").evaluate(el => Number(el.getAnimations()[0].currentTime));
+    await touch.send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
+    await page.waitForFunction(() => document.querySelector("#heroRing").getAnimations()[0].playState === "running");
+    return ((after - before + 12000) % 24000 + 24000) % 24000 - 12000;
+  };
+  assert.ok(await swipe(-80) > 500, "Swipe left advances the carousel");
+  assert.ok(await swipe(80) < -500, "Swipe right rewinds the carousel");
   await page.locator('#mobilePicks [data-pick="fun"]').click();
   assert.equal(await page.locator("#search").evaluate(el => el === document.activeElement), false, "Nominee categories initially show suggestions without the keyboard");
+  assert.equal(await page.locator("#picker").evaluate(el => getComputedStyle(el).borderRadius), "16px");
+  await page.locator("#closePicker").hover();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("#closePicker")).backgroundColor === "rgb(0, 92, 255)");
   await page.locator("#closePicker").click();
   await page.locator('#mobilePicks [data-remove-category="award-art"]').click(); assert.equal(await page.locator("#mobilePicks [data-pick]").count(), 7);
   assert.equal(await page.locator('#mobilePicks [data-add-category] .goty-category,#mobilePicks [data-add-category] .goty-pick-title').count(), 0);
@@ -163,6 +193,15 @@ try {
   const removableCustom = await page.evaluate(() => JSON.parse(localStorage.getItem("gamelist:public-goty:v1")).categoryStates["2026"].custom[2].key);
   await page.locator(`#mobilePicks [data-remove-category="${removableCustom}"]`).click();
   await openCategoryList(); assert.equal(await page.locator("#customCategoryCount").textContent(), "2 / 3 custom categories");
+  const options = page.locator("#categoryOptions");
+  assert.equal(await page.locator("#categoryDialog").evaluate(el => getComputedStyle(el).borderRadius), "16px");
+  const listBox = await options.boundingBox();
+  const listX = listBox.x + listBox.width / 2, listY = listBox.y + listBox.height - 30;
+  await touch.send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[{x:listX,y:listY}] });
+  await touch.send("Input.dispatchTouchEvent", { type:"touchMove", touchPoints:[{x:listX,y:listY-180}] });
+  await touch.send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
+  await page.waitForFunction(() => document.querySelector("#categoryOptions").scrollTop > 0);
+  await touch.detach();
   assert.equal(await page.locator("#otherCategory").isDisabled(), false); await addCustom("Best ending again"); await page.locator("#closeCategories").click();
   await page.setViewportSize({ width: 1440, height: 1000 }); await waitSections(7);
   assert.equal(await page.locator("#mobilePicks").isVisible(), false);

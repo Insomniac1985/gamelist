@@ -54,7 +54,7 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
     const olderYear = /^\d{4}$/.test(String(releaseYear)) && Number(releaseYear) < Number(year) ? releaseYear : "";
     // Keep the normal GOTY cover, blurred artwork, panel and title styling.
     // Public picks have no collection metadata, completion data or KPI panels.
-    return `<div class="goty-export-item"${interactive ? ` data-category="${escape(row.key)}"` : ""}>
+    return `<div class="goty-export-item${interactive && row.key !== "fun" ? " goty-export-removable" : ""}"${interactive ? ` data-category="${escape(row.key)}"` : ""}>
       <strong class="goty-export-category">${escape(row.label)}</strong>
       <article class="goty-export-card"${interactive ? ` role="button" tabindex="0" data-choose="${escape(row.key)}" aria-label="${escape(row.label + ': ' + (row.game?.title || 'Choose a game'))}"` : ""}>
         ${cover ? `<img class="goty-export-card-bg" src="${escape(cover)}" alt="">` : ""}
@@ -89,8 +89,9 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       .goty-export-card[role=button]:hover{border-color:${main}}
       .goty-export-cover-fallback{position:relative;background:rgba(0,0,0,.5)}
       .goty-export-add{position:absolute;inset:0;display:grid;place-items:center;font:700 72px/1 monospace;color:#fff}
-      .goty-export-remove{position:absolute;right:10px;top:50px;z-index:5;width:48px;height:48px;font-size:30px;color:${theme.mode === "light" ? "#151925" : "#f6f7fb"};background:${theme.mode === "light" ? "#e8edf5" : "#161619"}}
-      .goty-export-remove:hover{background:${theme.mode === "light" ? "#d8dee8" : "#303138"}}
+      .goty-export-removable .goty-export-category{padding-right:44px;box-sizing:border-box}
+      .goty-export-remove{position:absolute;right:0;top:2px;z-index:5;width:32px;height:32px;min-height:32px;font-size:24px;color:${theme.mode === "light" ? "#151925" : "#f6f7fb"};background:${theme.mode === "light" ? "#e8edf5" : "#161619"}}
+      .goty-export-remove:is(:hover,:focus-visible){background:${main};color:#fff}
       .goty-export-poster footer{max-width:1796px}
       .goty-export-poster footer span{overflow-wrap:anywhere;white-space:normal}
     </style></head><body><div class="goty-export-poster">
