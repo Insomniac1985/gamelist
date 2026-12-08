@@ -1,5 +1,5 @@
 import { igdbCredentials } from "./igdb-account.js";
-import { AWARD_NOMINEES, GOTY_CATEGORIES } from "../../goty-data.js";
+import { AWARD_NOMINEES, ALL_GOTY_CATEGORIES } from "../../goty-data.js";
 
 let tokenCache;
 let tokenPending;
@@ -9,14 +9,15 @@ export async function onRequestGet({ request, env = {} }) {
   const query = (url.searchParams.get("q") || "").trim();
   const year = url.searchParams.get("year") || String(new Date().getFullYear());
   const category = url.searchParams.get("category") || "fun";
-  if (!/^\d{4}$/.test(year) || !GOTY_CATEGORIES.some(([key]) => key === category) || query.length > 100) {
+  const definition = ALL_GOTY_CATEGORIES.find(([key]) => key === category) || (category === "custom" ? ["custom", "", ""] : null);
+  if (!/^\d{4}$/.test(year) || !definition || query.length > 100) {
     return json({ error: "Invalid year, category or search." }, 400);
   }
   const nominees = AWARD_NOMINEES[year]?.[category] || [];
   if (!query && !nominees.length) return json({ results: [], source: "", awardCategory: "" });
   if (query && query.length < 2) return json({ results: [] });
   const cache = globalThis.caches?.default;
-  const cacheKey = new Request(url.origin + "/api/goty?" + new URLSearchParams({ year, category, q: query.toLowerCase(), v: "3" }));
+  const cacheKey = new Request(url.origin + "/api/goty?" + new URLSearchParams({ year, category, q: query.toLowerCase(), v: "4" }));
   const cached = await cache?.match(cacheKey);
   if (cached) return cached;
   try {
@@ -58,7 +59,7 @@ export async function onRequestGet({ request, env = {} }) {
     }
     results = [...byName.values()];
     if (!query) results.sort((a, b) => nominees.indexOf(a.title) - nominees.indexOf(b.title));
-    const result = json({ results, source: query ? "" : AWARD_NOMINEES[year]?.source || "", awardCategory: query ? "" : GOTY_CATEGORIES.find(([key]) => key === category)[2] });
+    const result = json({ results, source: query ? "" : AWARD_NOMINEES[year]?.source || "", awardCategory: query ? "" : definition[2] });
     result.headers.set("Cache-Control", "public, max-age=3600, s-maxage=21600");
     await cache?.put(cacheKey, result.clone());
     return result;
