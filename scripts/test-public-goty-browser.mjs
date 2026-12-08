@@ -135,10 +135,12 @@ try {
   const customKey = await page.evaluate(() => JSON.parse(localStorage.getItem("gamelist:public-goty:v1")).categoryStates["2026"].custom[0].key);
   await preview.locator(`[data-choose="${customKey}"]`).click(); await page.locator("#search").fill("My custom pick"); await page.getByRole("button", { name: /My custom pick/ }).click();
   assert.equal(await page.locator("#download").isDisabled(), true, "Most fun must have a game before sharing");
+  await page.waitForFunction(() => document.querySelectorAll("#heroRing img").length===1 && document.querySelector("#heroRing img").src.includes("fixture.jpg"));
   await waitSections(8); await preview.locator('[data-choose="fun"]').click(); await page.getByRole("button", { name: /Award GOTY 1/ }).first().click();
   assert.equal(await page.locator("#download").isDisabled(), false);
   assert.equal(await page.locator("#download").isVisible(), true);
   assert.equal(await page.locator("#status").textContent(), "");
+  await page.waitForFunction(() => document.querySelectorAll("#heroRing img").length===2 && [...document.querySelectorAll("#heroRing img")].some(img=>img.src.includes("nominee-1")));
   await waitSections(8); await preview.locator('[data-choose="award-direction"]').click(); await page.getByRole("button", { name: /Direction nominee/ }).click();
   await waitSections(8); await preview.locator('[data-choose="disappointment"]').click(); await page.locator("#search").fill("Award GOTY 2"); await page.getByRole("button", { name: /Award GOTY 2/ }).click();
   await page.waitForFunction(() => ![...document.querySelectorAll("#heroRing img")].some(image => image.src.includes("nominee-2")));
@@ -266,6 +268,11 @@ try {
   await page.waitForFunction(() => getComputedStyle(document.querySelector(".goty-nav")).opacity === "1");
   assert.equal(await page.locator("#download").isVisible(), false, "Mobile download stays hidden without Most fun");
   assert.equal(await page.locator("#status").textContent(), "");
+  await page.evaluate(() => { const saved=JSON.parse(localStorage.getItem("gamelist:public-goty:v1")); saved.years["2026"]={}; localStorage.setItem("gamelist:public-goty:v1",JSON.stringify(saved)); });
+  await page.reload();
+  await page.waitForFunction(() => document.querySelectorAll("#heroRing img").length===5 && [...document.querySelectorAll("#heroRing img")].every(img=>img.src.includes("nominee-")));
+  await page.evaluate(() => scrollTo({top:0,behavior:"instant"}));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".goty-nav")).opacity === "1");
   const restingNav=await page.locator(".goty-nav").boundingBox();
   assert.ok(1000-restingNav.y-restingNav.height<80, "Branding moves down when download is hidden");
   assert.deepEqual(errors, []); assert.ok(apiRequests.every(request => ["/api/sync", "/api/goty", "/api/cover"].includes(request.path)));

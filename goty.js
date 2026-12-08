@@ -220,9 +220,11 @@ function renderHero() {
     if (aId && bId) return aId === bId;
     return normalized(a.title) === normalized(b.title);
   };
+  const chosenGames = selected().filter(([key]) => key !== "disappointment").map(([key]) => picks()[key]).filter(game => coverUrl(game));
+  const source = chosenGames.length ? chosenGames : heroGames;
   const seenIds = new Set(), seenNames = new Set(), seenCovers = new Set();
-  const games = heroGames.filter(game => {
-    if (sameGame(game, hostDisappointment) || sameGame(game, picks().disappointment)) return false;
+  const games = source.filter(game => {
+    if ((!chosenGames.length && sameGame(game, hostDisappointment)) || sameGame(game, picks().disappointment)) return false;
     const name = normalized(game.title);
     const cover = String(game.cover || "").split("?")[0].split("/").at(-1);
     if ((game.id && seenIds.has(game.id)) || (name && seenNames.has(name)) || (cover && seenCovers.has(cover))) return false;
@@ -231,7 +233,7 @@ function renderHero() {
     if (cover) seenCovers.add(cover);
     return true;
   });
-  const signature = games.map(game => game.id || game.cover).join("|");
+  const signature = JSON.stringify(games.map(game => [game.id || game.title, game.cover]));
   if (signature === heroSignature) return;
   heroSignature = signature;
   $("#heroRing").innerHTML = games.map((game, index) => `<figure class="goty-hero-cover" style="--cover-index:${index};--cover-count:${games.length}"><img src="${html(coverUrl(game))}" alt="" decoding="async" draggable="false"></figure>`).join("");
