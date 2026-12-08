@@ -1,3 +1,4 @@
+import * as goty from "./functions/api/goty.js";
 import { organizedAssetPath } from "./asset-paths.js";
 import * as auth from "./functions/api/auth.js";
 import * as achievements from "./functions/api/achievements.js";
@@ -38,6 +39,7 @@ import * as xboxAccount from "./functions/api/xbox-account.js";
 import * as xboxTrophiesByYear from "./functions/api/xbox-trophies-by-year.js";
 
 const routes = {
+  "/api/goty": goty,
   "/api/achievements": achievements,
   "/api/achievement-completions-by-year": achievementCompletionsByYear,
   "/api/auth": auth,

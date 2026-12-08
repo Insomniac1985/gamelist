@@ -317,6 +317,12 @@ The export follows your active theme styling.
 
 If you have a Twitch username set in Settings, the poster footer can include your Twitch channel link alongside the site link.
 
+### Public GOTY image maker
+
+Open `/goty` to create a personal **My Games of the Year YYYY** image without signing in. Pick games in the seven existing categories, choose a theme color and dark/light appearance, then download the 1600 × 1400 PNG. Picks are stored separately on the current device and never change the shared collection.
+
+The public `/api/goty` endpoint uses the site's IGDB credentials for search and artwork. Year-specific Game Awards nominee suggestions are maintained with their source in `goty-data.js` (currently 2026); other years support manual IGDB search. Category mappings are suggestions: surprise uses debut indie nominees, and disappointment is always a personal search. Add future nominee lists to `AWARD_NOMINEES` after they are announced.
+
 ### Import and Export your data as CSV
 
 Both pages have **Your data** controls at the bottom of Settings, after Store selection.

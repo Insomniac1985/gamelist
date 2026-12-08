@@ -1,3 +1,4 @@
+import * as goty from "./functions/api/goty.js";
 import { organizedAssetPath } from "./asset-paths.js";
 import { createReadStream, existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
@@ -61,6 +62,7 @@ const server = http.createServer(async (req, res) => {
     res.end();
     return;
   }
+  if (url.pathname === "/api/goty") return sendModule(res, goty, req, url);
   if (url.pathname === "/api/search") return sendFunction(res, search, req, url);
   if (url.pathname === "/api/prices") return sendFunction(res, prices, req, url);
   if (url.pathname === "/api/cover") return sendFunction(res, cover, req, url);
@@ -122,6 +124,7 @@ function sendJson(res, data, status = 200) {
 
 async function sendFile(res, pathname) {
   const decoded = decodeURIComponent(pathname);
+  if (["/goty", "/goty/"].includes(decoded)) return sendFile(res, "/goty.html");
   const safePath = pathname === "/" || decoded === "/goty-export" || decoded === "/goty-export/" ? "/index.html" : decoded;
   const filePath = path.normalize(path.join(root, safePath));
   if (!filePath.startsWith(root) || !existsSync(filePath)) {
