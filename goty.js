@@ -1,7 +1,7 @@
 import { applySiteTheme, resolveSiteTheme } from "./theme-system.js";
 import { AWARD_NOMINEES } from "./goty-data.js";
 import { publicGotyPoster, waitForPublicPoster, publicPosterPngBlob } from "./goty-poster.js";
-import { normalizeCategoryState, categoryCatalog, activeCategories, cleanCategoryTitle, MAX_GOTY_CATEGORIES, MAX_CUSTOM_CATEGORIES } from "./goty-category-state.js";
+import { normalizeCategoryState, categoryCatalog, categoryChoices, activeCategories, cleanCategoryTitle, MAX_GOTY_CATEGORIES, MAX_CUSTOM_CATEGORIES } from "./goty-category-state.js";
 import { gotyYearForDate, gotyThemeForYear } from "./goty-theme.js";
 import { bindCardHoverSounds, setSoundsDisabled, setSessionSoundsEnabled, getSoundStatus } from "./card-hover-sound.js";
 import { loadSvgAssets, svgAsset } from "./svg-assets.js";
@@ -168,7 +168,7 @@ function removeCategory(key) {
 function renderCategoryOptions() {
   $("#categoryCount").textContent = `${categoryState.active.length} / ${MAX_GOTY_CATEGORIES} categories`;
   $("#customCategoryCount").textContent = `${categoryState.custom.length} / ${MAX_CUSTOM_CATEGORIES} custom categories`;
-  $("#categoryOptions").innerHTML = categoryCatalog(categoryState).map(([key, label]) => {
+  $("#categoryOptions").innerHTML = categoryChoices(categoryState).map(([key, label]) => {
     const selected = categoryState.active.includes(key);
     const disabled = selected || categoryState.active.length >= MAX_GOTY_CATEGORIES;
     return `<button type="button" class="ghost-button goty-category-option ${selected ? "is-selected" : ""}" data-category-option="${html(key)}" ${disabled ? "disabled" : ""}><span>${html(label)}</span>${selected ? '<small>Selected</small>' : ""}</button>`;

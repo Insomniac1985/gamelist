@@ -24,6 +24,11 @@ export function categoryCatalog(state) {
   return [...ALL_GOTY_CATEGORIES, ...state.custom.map(row => [row.key, row.title, ""])];
 }
 
+export function categoryChoices(state) {
+  const defaultAwards = new Set(GOTY_CATEGORIES.map(([, , award]) => award).filter(Boolean));
+  return categoryCatalog(state).filter(([key, , award]) => !key.startsWith("award-") || !defaultAwards.has(award));
+}
+
 export function activeCategories(state) {
   const catalog = new Map(categoryCatalog(state).map(row => [row[0], row]));
   return state.active.map(key => catalog.get(key)).filter(Boolean);
