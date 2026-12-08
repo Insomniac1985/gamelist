@@ -15,7 +15,7 @@
 .goty-hero-trophy { position:absolute; left:50%; top:50%; width:110px; height:110px; color:#ffe985; transform:translate(-50%,-50%) translateZ(0); }
 .goty-hero-trophy .trophy-icon { width:100%; height:100%; stroke:currentColor; filter:drop-shadow(0 0 10px rgba(255,217,102,.25)); }
 .goty-hero-cover { position:absolute; left:calc(50% - var(--hero-card-width) / 2); top:calc(50% - var(--hero-card-height) / 2); width:var(--hero-card-width); height:var(--hero-card-height); margin:0; transform:rotateY(calc(var(--cover-index) * 360deg / var(--cover-count))) translateZ(var(--orbit-radius)); transform-style:preserve-3d; }
-.goty-hero-cover::after { content:""; position:absolute; inset:0; border:1px solid rgba(255,255,255,.1); border-radius:8px; background:linear-gradient(145deg,#242426,#080809 65%,#020203); box-shadow:0 6px 12px rgba(0,0,0,.22); transform:rotateY(180deg); backface-visibility:hidden; }
+.goty-hero-cover::after { content:""; position:absolute; inset:0; border:1px solid rgba(255,255,255,.1); border-radius:8px; background:linear-gradient(145deg,#36363a,#252528 65%,#1d1d20); filter:blur(2px); box-shadow:0 6px 12px rgba(0,0,0,.16); transform:rotateY(180deg); backface-visibility:hidden; }
 .goty-hero-cover img { backface-visibility:hidden; transform:translateZ(.1px); display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; box-shadow:0 6px 12px rgba(0,0,0,.22); }
 @keyframes gotyHeroLoop { from { transform:rotateY(0deg); } to { transform:rotateY(-360deg); } }
 .goty-heading-actions { display:flex; align-items:center; justify-content:flex-end; gap:12px; max-width:100%; margin-left:auto; }
