@@ -35,6 +35,9 @@ try {
   assert.equal(await page.locator("#picksHeading").innerText(), "Make your picks");
   assert.match(await page.locator("#picksHeading").evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
   assert.equal(await preview.locator('[data-remove-category="fun"]').count(), 0);
+  assert.equal(await preview.locator('[data-add-category]').innerText(), "+\nAdd category");
+  assert.equal(await preview.locator('[data-add-category]').evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+  assert.equal(await preview.locator('.goty-export-cover-fallback').first().evaluate(el => getComputedStyle(el).backgroundImage), "none");
   assert.equal(await page.locator("#pickCount").textContent(), "0 / 8"); assert.equal(await page.locator("#download").isDisabled(), true);
   assert.equal(await page.locator("#reset,#year,select,#suggestionNote").count(), 0);
   assert.ok(!(await page.locator("body").innerText()).includes("Ready to share"));
@@ -124,6 +127,8 @@ try {
     await page.setViewportSize({ width, height: 1000 });
     await page.locator("#mobilePicks").waitFor({ state: "visible" }); assert.equal(await page.locator("#pickingViewport").isVisible(), false);
     assert.equal(await page.locator("#mobilePicks > .goty-card").count(), 8);
+    assert.equal(await page.locator("#mobilePicks").evaluate(el => getComputedStyle(el).borderTopWidth), "0px");
+    assert.equal(await page.locator("#mobilePicks .goty-empty-cover").first().evaluate(el => getComputedStyle(el).backgroundImage), "none");
     const cards = await page.locator("#mobilePicks > .goty-card").evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y }; }));
     assert.ok(cards[1].x > cards[0].x && Math.abs(cards[1].y - cards[0].y) < 1 && cards[2].y > cards[0].y, `Two columns at ${width}px: ${JSON.stringify(cards.slice(0, 3))}`);
     const overflow = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth, nodes: [...document.body.querySelectorAll("*")].filter(node => node.getBoundingClientRect().right > innerWidth + 1).map(node => ({ tag: node.id || node.className || node.tagName, text: node.textContent.slice(0, 60), parent: node.parentElement.className, right: node.getBoundingClientRect().right })).slice(0, 10) }));
@@ -136,6 +141,9 @@ try {
   }
   await page.locator('#mobilePicks [data-pick="fun"]').click(); await page.locator("#closePicker").click();
   await page.locator('#mobilePicks [data-remove-category="award-art"]').click(); assert.equal(await page.locator("#mobilePicks [data-pick]").count(), 7);
+  assert.equal(await page.locator('#mobilePicks [data-add-category] .goty-category,#mobilePicks [data-add-category] .goty-pick-title').count(), 0);
+  assert.equal(await page.locator('#mobilePicks [data-add-category] .goty-add-plus').evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+  if (process.env.GOTY_SCREENSHOT) await page.screenshot({ path: process.env.GOTY_SCREENSHOT.replace(/\.png$/, "-mobile.png"), fullPage: true });
   const removableCustom = await page.evaluate(() => JSON.parse(localStorage.getItem("gamelist:public-goty:v1")).categoryStates["2026"].custom[2].key);
   await page.locator(`#mobilePicks [data-remove-category="${removableCustom}"]`).click();
   await openCategoryList(); assert.equal(await page.locator("#customCategoryCount").textContent(), "2 / 3 custom categories");

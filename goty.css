@@ -44,7 +44,12 @@
 .goty-category-choice { display:grid; grid-template-rows:auto 1fr auto; gap:8px; width:100%; min-width:0; padding:0; border:0; background:transparent; color:var(--text); font:inherit; text-align:center; }
 .goty-category-choice .goty-cover { height:auto; aspect-ratio:3/4; }
 .goty-category-choice .goty-empty-cover { display:grid; place-items:center; min-height:0; }
-.goty-empty-cover > span { color:var(--accent); font-size:40px; }
+.goty-category-choice .goty-empty-cover { background:#303033; opacity:1; filter:none; }
+.goty-empty-cover > span { color:#fff; font-size:40px; }
+.goty-add-card { align-items:center; }
+.goty-add-card .goty-category-choice { display:block; }
+.goty-empty-cover .goty-add-content { display:flex; flex-direction:column; align-items:center; gap:8px; color:#fff; font-size:12px; font-weight:700; }
+.goty-add-plus { font-size:40px; line-height:1; }
 .goty-pick-title { display:block; min-height:2.8em; padding:4px; font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
 .goty-mobile-card .goty-remove { position:absolute; top:48px; right:14px; z-index:2; color:var(--text); background:var(--bg); }
 #status { color:var(--muted); font-size:12px; line-height:1.7; margin:12px 0 0; }
@@ -73,7 +78,7 @@
 .goty-result small { color:var(--muted); }
 @media(max-width:1100px) { .goty-hero-art { --orbit-radius:125px; --hero-card-width:90px; --hero-card-height:130px; flex-basis:350px; height:280px; } .goty-intro { gap:16px; } .goty-hero-trophy { width:90px; height:90px; transform:translate(-50%,-50%) translateZ(-145px); } }
 @media(max-width:689px) { .goty-intro { flex-direction:column; align-items:stretch; gap:8px; } .goty-hero-art { flex-basis:auto; width:100%; height:260px; } }
-@media(max-width:689px) { .goty-mobile-picks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .goty-picking-preview { display:none; } }
+@media(max-width:689px) { .goty-mobile-picks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:0; border:0; border-radius:0; background:none; } .goty-picking-preview { display:none; } }
 @media(max-width:689px) { .goty-top-actions .goty-host-button { width:42px; flex-basis:42px; padding:0; } .goty-host-button > span { display:none; } }
 @media(max-width:480px) { .goty-nav { flex-wrap:wrap; } .goty-host-button { margin-left:auto; } }
 @media(min-width:801px) { .goty-results { grid-template-columns:repeat(4,minmax(0,1fr)); } }

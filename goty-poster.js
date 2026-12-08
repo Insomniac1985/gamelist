@@ -67,7 +67,7 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       ${interactive && row.key !== "fun" ? `<button type="button" class="icon-button goty-export-remove" data-remove-category="${escape(row.key)}" data-sound-action="delete" aria-label="Remove ${escape(row.label)} category">×</button>` : ""}
     </div>`;
   });
-  if (interactive && rows.length < 8) cards.push(`<div class="goty-export-item"><strong class="goty-export-category">ADD CATEGORY</strong><button class="goty-export-card goty-export-add-section" type="button" data-add-category aria-label="Add categories"><span aria-hidden="true">+</span></button></div>`);
+  if (interactive && rows.length < 8) cards.push(`<div class="goty-export-item"><button class="goty-export-card goty-export-add-section" type="button" data-add-category aria-label="Add categories"><span aria-hidden="true">+</span><span class="goty-export-add-label">Add category</span></button></div>`);
   const topCount = Math.ceil(cards.length / 2);
   const cardRows = [cards.slice(0, topCount), cards.slice(topCount)].filter(items => items.length).map(items => `<div class="goty-export-row">${items.join("")}</div>`).join("");
   return {
@@ -82,11 +82,13 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       .goty-export-item{position:relative}
       .goty-export-card[role=button]{cursor:pointer}
       .goty-export-card{border-width:2px}
-      .goty-export-add-section{display:flex;align-items:center;justify-content:center;width:435px;height:304px;color:${main};font:700 72px/1 monospace;cursor:pointer}
+      .goty-export-add-section{position:absolute;top:42px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;width:435px;height:304px;background:#303033;color:#fff;font:700 72px/1 monospace;cursor:pointer}
+      .goty-export-add-section::after{display:none}
+      .goty-export-add-label{font:700 22px/1.3 "Cascadia Code",monospace}
       .goty-export-card[role=button]:focus-visible{outline:3px solid ${main};outline-offset:3px}
       .goty-export-card[role=button]:hover{border-color:${main}}
-      .goty-export-cover-fallback{position:relative}
-      .goty-export-add{position:absolute;inset:0;display:grid;place-items:center;font:700 72px/1 monospace;color:${main}}
+      .goty-export-cover-fallback{position:relative;background:#303033}
+      .goty-export-add{position:absolute;inset:0;display:grid;place-items:center;font:700 72px/1 monospace;color:#fff}
       .goty-export-remove{position:absolute;right:10px;top:50px;z-index:5;width:48px;height:48px;font-size:30px;color:${theme.mode === "light" ? "#151925" : "#f6f7fb"};background:${theme.mode === "light" ? "#e8edf5" : "#161619"}}
       .goty-export-remove:hover{background:${theme.mode === "light" ? "#d8dee8" : "#303138"}}
       .goty-export-poster footer{max-width:1796px}
