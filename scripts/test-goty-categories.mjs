@@ -12,5 +12,8 @@ const custom = normalizeCategoryState({ active: ["custom-a", "fun"], custom: [{ 
 assert.deepEqual(custom.custom, [{ key: "custom-a", title: "Best memories" }]);
 assert.equal(activeCategories(custom)[1][1], "Best memories");
 assert.equal(new Set(ALL_GOTY_CATEGORIES.map(([key]) => key)).size, ALL_GOTY_CATEGORIES.length);
+const excluded = ["award-performance", "award-community", "award-adaptation", "award-creation", "award-creator", "award-athlete", "award-team"];
+assert.ok(excluded.every(key => !ALL_GOTY_CATEGORIES.some(([id]) => id === key)));
+assert.deepEqual(normalizeCategoryState({ active: ["fun", ...excluded, "award-esports"] }).active, ["fun", "award-esports"]);
 await assert.rejects(publicGotyPoster({ rows: Array.from({ length: 9 }, () => ({})) }), /up to 8 categories/);
 console.log("GOTY categories: pinned Most fun, eight-section limit, three-custom limit, invalid storage, duplicate titles and catalog integrity passed.");
