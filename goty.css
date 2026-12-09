@@ -26,6 +26,14 @@
 .goty-heading-actions #download { flex:none; position:fixed; right:max(24px,env(safe-area-inset-right,0px)); bottom:calc(24px + env(safe-area-inset-bottom,0px)); z-index:30; height:48px; min-height:48px; padding:12px 18px; max-width:calc(100vw - 36px); box-shadow:0 6px 24px rgba(0,0,0,.35); }
 .goty-shell { padding-bottom:24px; }
 .goty-heading-actions .download-icon { width:18px; height:18px; flex:none; stroke:currentColor; }
+.goty-heading-actions #download:hover { background:var(--accent); color:#fff; }
+.goty-heading-actions #download:is(:hover,:focus-visible):not(:disabled) .download-icon path:not(:last-child) { animation:gotyDownloadArrow 1s ease-in-out infinite; }
+@keyframes gotyDownloadArrow {
+  0%,100% { transform:translateY(0); opacity:1; }
+  60% { transform:translateY(5px); opacity:1; }
+  75% { transform:translateY(9px); opacity:0; }
+  76% { transform:translateY(-7px); opacity:0; }
+}
 .goty-section .goty-picks-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:0; padding:16px 2px 0; }
 .goty-help { color:var(--muted); font-size:12px; line-height:1.8; }
 .goty-help a { color:var(--accent-2); }
@@ -90,7 +98,7 @@ body.goty-landing .goty-search-dialog .goty-search-content { padding:24px; borde
 @media(min-width:801px) { .goty-results { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 @media(min-width:1100px) { .goty-results { grid-template-columns:repeat(6,minmax(0,1fr)); } }
 @media(max-width:400px) { .goty-results { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(prefers-reduced-motion:reduce) { .goty-hero-ring { animation:none; } }
+@media(prefers-reduced-motion:reduce) { .goty-hero-ring,.goty-heading-actions #download:is(:hover,:focus-visible):not(:disabled) .download-icon path:not(:last-child) { animation:none; } }
 
 @media(max-width:689px) {
   body.goty-landing { overflow-x:clip; padding-bottom:0; }

@@ -8,7 +8,7 @@ export const cleanCategoryTitle = value => String(value || "").trim().replace(/\
 export function normalizeCategoryState(value = {}) {
   if (!value || typeof value !== "object" || Array.isArray(value)) value = {};
   const known = new Set(ALL_GOTY_CATEGORIES.map(([key]) => key));
-  const names = new Set(ALL_GOTY_CATEGORIES.map(([, title]) => title.toLowerCase()));
+  const names = new Set([...ALL_GOTY_CATEGORIES.map(([, title]) => title.toLowerCase()), "my goty"]);
   const custom = [];
   for (const row of Array.isArray(value.custom) ? value.custom : []) {
     const title = cleanCategoryTitle(row?.title);
@@ -16,12 +16,13 @@ export function normalizeCategoryState(value = {}) {
     custom.push({ key: row.key, title }); known.add(row.key); names.add(title.toLowerCase());
   }
   const source = Array.isArray(value.active) ? value.active : GOTY_CATEGORIES.map(([key]) => key);
-  const active = ["fun", ...new Set(source.filter(key => key !== "fun" && known.has(key)))].slice(0, MAX_GOTY_CATEGORIES);
+  const active = [...new Set(source.filter(key => known.has(key)))].slice(0, MAX_GOTY_CATEGORIES);
+  if (!active.includes("fun")) { active.unshift("fun"); active.splice(MAX_GOTY_CATEGORIES); }
   return { active, custom };
 }
 
 export function categoryCatalog(state) {
-  return [...ALL_GOTY_CATEGORIES, ...state.custom.map(row => [row.key, row.title, ""])];
+  return [...ALL_GOTY_CATEGORIES.map(([key, label, award]) => [key, key === "fun" ? "MY GOTY" : label, award]), ...state.custom.map(row => [row.key, row.title, ""])];
 }
 
 export function categoryChoices(state) {
