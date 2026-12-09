@@ -44,9 +44,7 @@ try {
   assert.equal(community.awardCategory, "Best Community Support");
   assert.equal(community.source, "https://thegameawards.com/categories/best-community-support");
   assert.match(calls.at(-1).body, /Warframe/);
-  const creation = await (await get("year=2026&category=award-creation")).json();
-  assert.equal(creation.awardCategory, "Best User Creation");
-  assert.match(calls.at(-1).body, /Create Aeronautics/);
+  assert.equal((await get("year=2026&category=award-creation")).status, 400, "Best User Creation is no longer available");
   await get("year=2026&category=fun");
   assert.match(calls.at(-1).body, /The Legend of Zelda: Ocarina of Time/);
   assert.match(calls.at(-1).body, /Grand Theft Auto VI/);

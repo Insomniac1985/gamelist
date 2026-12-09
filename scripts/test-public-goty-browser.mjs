@@ -156,6 +156,18 @@ try {
   };
   assert.ok(await dragHero(-90)>500, "Mouse dragging left advances the desktop carousel");
   assert.ok(await dragHero(90)<-500, "Mouse dragging right rewinds the desktop carousel");
+  for (const side of [.25, .75]) {
+    for (const dy of [-70, 70]) {
+      const x = desktopHero.x + desktopHero.width * side, y = desktopHero.y + desktopHero.height / 2;
+      await page.mouse.move(x, y); await page.mouse.down();
+      await page.mouse.move(x, y + dy, { steps:6 });
+      const tilt = await page.locator("#heroArt").evaluate(el => parseFloat(el.style.getPropertyValue("--hero-tilt")));
+      assert.ok(dy < 0 ? tilt > -12 && tilt <= -2 : tilt < -12 && tilt >= -22, "Vertical dragging tilts the carousel within a small range on either side");
+      await page.mouse.up();
+      assert.equal(await page.locator("#heroArt").evaluate(el => el.style.getPropertyValue("--hero-tilt")), "", "Releasing restores the resting tilt");
+      await page.waitForFunction(() => document.querySelector("#heroRing").getAnimations()[0].playState === "running");
+    }
+  }
   assert.match(await page.locator(".goty-hero-cover").first().evaluate(el => getComputedStyle(el,"::after").backgroundImage), /43, 43, 43/);
 
   assert.ok((await page.locator("#heroRing img").evaluateAll(images => images.map(img => img.src))).every(src => src.includes("nominee-") && !src.includes("nominee-6")), "Hero uses award nominees and excludes the host's disappointment");
@@ -214,6 +226,11 @@ try {
   await page.waitForFunction(() => document.querySelector("#pickingPoster").contentDocument?.querySelector(".goty-preview-count")?.textContent === "1 / 8");
   await page.waitForFunction(() => document.querySelectorAll("#heroRing img").length===1 && document.querySelector("#heroRing img").src.includes("fixture.jpg"));
   await waitSections(8); await preview.locator('[data-choose="fun"]').click(); await page.getByRole("button", { name: /Award GOTY 1/ }).first().click();
+  await preview.locator('[data-remove-category="fun"]').click();
+  await page.waitForFunction(() => !document.querySelector("#pickingPoster").contentDocument?.querySelector('[data-remove-category="fun"]'));
+  assert.equal(await preview.locator('[data-choose="fun"]').count(), 1, "Clearing MY GOTY preserves the required category");
+  assert.equal(await page.locator("#download").isDisabled(), true);
+  await preview.locator('[data-choose="fun"]').click(); await page.getByRole("button", { name: /Award GOTY 1/ }).first().click();
   assert.equal(await page.locator("#download").isDisabled(), false);
   assert.equal(await page.locator("#download").isVisible(), true);
   await page.locator("#download").hover();
@@ -268,7 +285,7 @@ try {
     assert.ok(cards[1].x > cards[0].x && Math.abs(cards[1].y - cards[0].y) < 1 && cards[2].y > cards[0].y, `Two columns at ${width}px: ${JSON.stringify(cards.slice(0, 3))}`);
     const overflow = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth, nodes: [...document.body.querySelectorAll("*")].filter(node => node.getBoundingClientRect().right > innerWidth + 1).map(node => ({ tag: node.id || node.className || node.tagName, text: node.textContent.slice(0, 60), parent: node.parentElement.className, right: node.getBoundingClientRect().right })).slice(0, 10) }));
     assert.ok(overflow.width <= width, JSON.stringify(overflow));
-    assert.equal(await page.locator('#mobilePicks [data-remove-category="fun"]').count(), 0);
+    assert.equal(await page.locator('#mobilePicks [data-remove-category="fun"]').count(), 1);
     assert.equal(await page.locator(".goty-host-button span").isVisible(), false);
     assert.equal(await page.locator(".goty-host-button").evaluate(el => getComputedStyle(el).width), "42px");
     await page.evaluate(() => { document.activeElement?.blur(); scrollTo({top:0,behavior:"instant"}); });
@@ -362,7 +379,10 @@ try {
   assert.deepEqual(eightSectionExport.rows, [4, 4]); assert.equal(eightSectionExport.fits, true); assert.equal(eightSectionExport.removeButtons, 0);
   if (process.env.GOTY_SCREENSHOT) await page.screenshot({ path: process.env.GOTY_SCREENSHOT, fullPage: true });
   await page.setViewportSize({width:390,height:1000});
-  await page.evaluate(() => { const saved=JSON.parse(localStorage.getItem("gamelist:public-goty:v1")); delete saved.years["2026"].fun; localStorage.setItem("gamelist:public-goty:v1",JSON.stringify(saved)); });
+  await page.locator('#mobilePicks [data-remove-category="fun"]').click();
+  assert.equal(await page.locator('#mobilePicks [data-remove-category="fun"]').count(), 0, "Empty MY GOTY has no close button on mobile");
+  assert.equal(await page.locator('#mobilePicks [data-pick="fun"]').count(), 1);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("gamelist:public-goty:v1")).years["2026"].fun), undefined, "Clearing MY GOTY is saved");
   await page.reload(); await page.locator("#mobilePicks").waitFor({state:"visible"});
   await page.evaluate(() => scrollTo({top:0,behavior:"instant"}));
   await page.waitForFunction(() => getComputedStyle(document.querySelector(".goty-nav")).opacity === "1");

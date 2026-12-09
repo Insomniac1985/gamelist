@@ -1,5 +1,6 @@
 import { gameOfTheYearExportCss } from "./goty-export-style.js";
 import { resolveSiteTheme } from "./theme-system.js";
+import { OFFICIAL_GOTY_CATEGORIES } from "./goty-data.js";
 
 const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
 const assets = new Map();
@@ -38,7 +39,7 @@ export async function defaultGotyLogo(color) {
 
 export async function publicGotyPoster({ year, rows, settings, coverUrl, interactive = false, controlColor, layout = "standard" }) {
   const ballot = layout === "ballot";
-  if (ballot && (rows.length !== 25 || rows.some(row => !row.game?.title))) throw new Error("Choose a game for all 25 categories.");
+  if (ballot && (rows.length !== OFFICIAL_GOTY_CATEGORIES.length || rows.some(row => !row.game?.title))) throw new Error(`Choose a game for all ${OFFICIAL_GOTY_CATEGORIES.length} categories.`);
   if (!ballot && rows.length > 8) throw new Error("Choose up to 8 categories for your image.");
   const resolvedTheme = resolveSiteTheme(settings);
   const theme = { ...resolvedTheme, bigLogo:false };
@@ -65,7 +66,7 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
     const olderYear = /^\d{4}$/.test(String(releaseYear)) && Number(releaseYear) < Number(year) ? releaseYear : "";
     // Keep the normal GOTY cover, blurred artwork, panel and title styling.
     // Public picks have no collection metadata, completion data or KPI panels.
-    return `<div class="goty-export-item${interactive && row.key !== "fun" ? " goty-export-removable" : ""}"${interactive ? ` data-category="${escape(row.key)}"` : ballot ? ` data-ballot-key="${escape(row.key)}"` : ""}>
+    return `<div class="goty-export-item${interactive && (row.key !== "fun" || row.game) ? " goty-export-removable" : ""}"${interactive ? ` data-category="${escape(row.key)}"` : ballot ? ` data-ballot-key="${escape(row.key)}"` : ""}>
       <strong class="goty-export-category">${escape(row.label)}</strong>
       <article class="goty-export-card${interactive && !row.game ? " goty-export-empty" : ""}"${interactive ? ` role="button" tabindex="0" data-choose="${escape(row.key)}" aria-label="${escape(row.label + ': ' + (row.game?.title || 'Choose a game'))}"` : ""}>
         ${cover ? `<img class="goty-export-card-bg" src="${escape(cover)}" alt="">` : ""}
@@ -75,7 +76,7 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
         </div>
         ${olderYear ? `<div class="goty-export-card-meta"><span class="goty-export-release-year">${escape(olderYear)}</span></div>` : ""}
       </article>
-      ${interactive && row.key !== "fun" ? `<button type="button" class="icon-button goty-export-remove" data-remove-category="${escape(row.key)}" data-sound-action="delete" aria-label="${row.game ? 'Clear ' + escape(row.game.title) + ' from ' + escape(row.label) : 'Remove ' + escape(row.label) + ' category'}">×</button>` : ""}
+      ${interactive && (row.key !== "fun" || row.game) ? `<button type="button" class="icon-button goty-export-remove" data-remove-category="${escape(row.key)}" data-sound-action="delete" aria-label="${row.game ? 'Clear ' + escape(row.game.title) + ' from ' + escape(row.label) : 'Remove ' + escape(row.label) + ' category'}">×</button>` : ""}
     </div>`;
   });
   if (interactive && rows.length < 8) cards.push(`<div class="goty-export-item"><button class="goty-export-card goty-export-add-section" type="button" data-add-category aria-label="Add categories"><span aria-hidden="true">+</span><span class="goty-export-add-label">Add category</span></button></div>`);
@@ -126,12 +127,12 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       .goty-export-poster footer .goty-preview-count{position:absolute;right:0;bottom:calc(100% + 12px);white-space:nowrap}
       .goty-export-poster footer span{overflow-wrap:anywhere;white-space:normal}
       ${ballot ? `
-      html,body{width:3000px;height:3000px}
-      .goty-export-poster{width:3000px;height:3000px;padding:80px}
+      html,body{width:3000px;height:2400px}
+      .goty-export-poster{width:3000px;height:2400px;padding:80px}
       .goty-export-head{min-height:180px}
-      .goty-export-head h1{left:200px;top:80px;width:2720px}
+      .goty-export-head h1{left:200px;top:80px;width:2720px;font-size:${theme.accentFont === "mata" ? 55 : theme.accentFont === "michroma" ? 76 : 100}px}
       .goty-export-logo{left:80px;top:80px}
-      .goty-export-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:26px;width:2840px;height:2540px}
+      .goty-export-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:26px;width:2840px;height:1940px}
       .goty-export-item{width:100%;height:100%;grid-template-rows:64px minmax(0,1fr);gap:8px;min-width:0}
       .goty-export-category{font-size:26px;line-height:1.1;white-space:normal;overflow-wrap:anywhere}
       .goty-export-card{width:100%;height:100%;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}

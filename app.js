@@ -3857,7 +3857,7 @@ function renderGameOfTheYear() {
   el.gotyEditButton.title = tt("Edit");
   el.gotyEditButton.setAttribute("aria-label", tt("Edit"));
   el.gotySaveButton.hidden = !gameOfTheYearCategoriesValid(picks, activeCategories, candidates);
-  el.gotySaveButton.innerHTML = downloadIcon();
+  el.gotySaveButton.innerHTML = svgAsset("icons/actions/download-animated");
   el.gotySaveButton.title = tt("Download");
   el.gotySaveButton.setAttribute("aria-label", tt("Download"));
   const gotyCards = categories.map(([key, label]) => {

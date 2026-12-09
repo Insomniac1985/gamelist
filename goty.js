@@ -5,6 +5,7 @@ import { normalizeCategoryState, categoryCatalog, categoryChoices, activeCategor
 import { gotyYearForDate, gotyThemeForYear } from "./goty-theme.js";
 import { bindCardHoverSounds, setSoundsDisabled, setSessionSoundsEnabled, getSoundStatus } from "./card-hover-sound.js";
 import { loadSvgAssets, svgAsset } from "./svg-assets.js";
+import { createGotyNomineeCache } from "./goty-nominee-cache.js";
 
 const $ = selector => document.querySelector(selector);
 const STORAGE_KEY = "gamelist:public-goty:v1";
@@ -12,9 +13,16 @@ const readStored = key => { try { return JSON.parse(localStorage.getItem(key) ||
 const saved = readStored(STORAGE_KEY) || {};
 let site = readStored("gamelist:settings:v1") || {};
 const year = gotyYearForDate();
+const nomineeCache = createGotyNomineeCache({ year });
+void nomineeCache.preload();
 const BALLOT_STORAGE_KEY = "gamelist:public-goty-ballot:v1";
 const storedBallot = readStored(BALLOT_STORAGE_KEY) || {};
 const ballotYears = storedBallot.years && typeof storedBallot.years === "object" && !Array.isArray(storedBallot.years) ? storedBallot.years : {};
+let retiredBallotRemoved = false;
+for (const picks of Object.values(ballotYears)) {
+  if (picks && typeof picks === "object" && Object.hasOwn(picks, "award-creation")) { delete picks["award-creation"]; retiredBallotRemoved = true; }
+}
+if (retiredBallotRemoved) { try { localStorage.setItem(BALLOT_STORAGE_KEY, JSON.stringify({ years:ballotYears })); } catch {} }
 const ballotPicks = () => ballotYears[year] && typeof ballotYears[year] === "object" ? ballotYears[year] : (ballotYears[year] = {});
 let ballotIndex = -1, ballotReturnToReview = false, ballotPreviewGeneration = 0;
 const imageSettings = () => {
@@ -183,7 +191,7 @@ function render() {
   renderHero();
   $("#mobilePicks").innerHTML = activeCategories(categoryState).map(([key, label]) => {
     const game = picks()[key]; const cover = game && coverUrl(game);
-    return `<article class="goty-card goty-mobile-card${game ? "" : " goty-mobile-empty"}"><button class="goty-category-choice" type="button" data-pick="${html(key)}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}"><span class="goty-category">${html(label)}</span><span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span><strong class="goty-pick-title">${html(game?.title || "Choose your game")}</strong></button>${key !== "fun" ? `<button class="icon-button goty-remove" type="button" data-remove-category="${html(key)}" aria-label="${game ? "Clear " + html(game.title) + " from " + html(label) : "Remove " + html(label) + " category"}" data-sound-action="delete">×</button>` : ""}</article>`;
+    return `<article class="goty-card goty-mobile-card${game ? "" : " goty-mobile-empty"}"><button class="goty-category-choice" type="button" data-pick="${html(key)}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}"><span class="goty-category">${html(label)}</span><span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span><strong class="goty-pick-title">${html(game?.title || "Choose your game")}</strong></button>${key !== "fun" || game ? `<button class="icon-button goty-remove" type="button" data-remove-category="${html(key)}" aria-label="${game ? "Clear " + html(game.title) + " from " + html(label) : "Remove " + html(label) + " category"}" data-sound-action="delete">×</button>` : ""}</article>`;
   }).join("") + (categoryState.active.length < MAX_GOTY_CATEGORIES ? '<article class="goty-card goty-mobile-card goty-add-card"><button class="goty-category-choice" type="button" data-add-category aria-label="Add categories"><span class="goty-cover goty-empty-cover"><span class="goty-add-content"><span class="goty-add-plus" aria-hidden="true">+</span><span>Add category</span></span></span></button></article>' : "");
   const generation = ++previewGeneration;
   if (mobileLayout.matches) return;
@@ -328,8 +336,8 @@ function bindCategoryReordering(node) {
 }
 
 function removeCategory(key) {
-  if (key === "fun") return;
   if (picks()[key]) { delete picks()[key]; save(); render(); return; }
+  if (key === "fun") return;
   categoryState.active = categoryState.active.filter(id => id !== key);
   if (key.startsWith("custom-")) { categoryState.custom = categoryState.custom.filter(row => row.key !== key); delete picks()[key]; }
   save(); render(); renderCategoryOptions();
@@ -373,9 +381,7 @@ $("#customCategoryForm").addEventListener("submit", event => {
 
 async function loadHero() {
   try {
-    const response = await fetch("/api/goty?" + new URLSearchParams({ year, category: "fun" }), { signal: AbortSignal.timeout(12000) });
-    if (!response.ok) return;
-    const data = await response.json();
+    const data = await nomineeCache.get("fun");
     heroGames = (data.results || []).filter(game => coverUrl(game));
     renderHero();
   } catch { /* The trophy remains visible when nominee artwork is unavailable. */ }
@@ -419,7 +425,7 @@ heroSwipeArea.addEventListener("pointerdown", event => {
   if (!animation) return;
   cancelAnimationFrame(heroMomentum);
   animation.play();
-  heroDrag = { id:event.pointerId, animation, x:event.clientX, y:event.clientY, lastX:event.clientX, lastTime:performance.now(), velocity:0, dragging:false, start:Number(animation.currentTime || 0), duration:Number(animation.effect.getTiming().duration), factor:24000 / (heroSwipeArea.clientWidth * 2) };
+  heroDrag = { id:event.pointerId, touch:event.pointerType === "touch", animation, x:event.clientX, y:event.clientY, lastX:event.clientX, lastTime:performance.now(), velocity:0, dragging:false, start:Number(animation.currentTime || 0), duration:Number(animation.effect.getTiming().duration), factor:24000 / (heroSwipeArea.clientWidth * 2) };
   heroSwipeArea.setPointerCapture(event.pointerId);
 });
 heroSwipeArea.addEventListener("pointermove", event => {
@@ -427,8 +433,8 @@ heroSwipeArea.addEventListener("pointermove", event => {
   if (!drag || drag.id !== event.pointerId) return;
   const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
   if (!drag.dragging) {
-    if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { heroDrag = null; return; }
-    if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
+    if (drag.touch && Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { heroDrag = null; heroSwipeArea.releasePointerCapture(event.pointerId); return; }
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
     drag.dragging = true;
     drag.animation.pause();
     heroSwipeArea.classList.add("is-dragging");
@@ -437,12 +443,14 @@ heroSwipeArea.addEventListener("pointermove", event => {
   drag.velocity = (event.clientX - drag.lastX) / Math.max(8, now - drag.lastTime);
   drag.lastX = event.clientX; drag.lastTime = now;
   drag.animation.currentTime = wrapHeroTime(drag.start - dx * drag.factor, drag.duration);
+  heroSwipeArea.style.setProperty("--hero-tilt", `${-12 - Math.max(-10, Math.min(10, dy * .08))}deg`);
 });
 function endHeroSwipe(event) {
   const drag = heroDrag;
   if (!drag || drag.id !== event.pointerId) return;
   heroDrag = null;
   heroSwipeArea.classList.remove("is-dragging");
+  heroSwipeArea.style.removeProperty("--hero-tilt");
   if (heroSwipeArea.hasPointerCapture(event.pointerId)) heroSwipeArea.releasePointerCapture(event.pointerId);
   if (!drag.dragging) return;
   let velocity = event.type === "pointercancel" || performance.now() - drag.lastTime > 100 ? 0 : Math.max(-2, Math.min(2, drag.velocity));
@@ -520,7 +528,7 @@ async function showBallotReview() {
   $("#picker").close();
   if (!$("#ballotReview").open) $("#ballotReview").showModal();
   $("#exportBallot").disabled = true;
-  $("#ballotStatus").textContent = "Preparing your 25-pick grid…";
+  $("#ballotStatus").textContent = `Preparing your ${OFFICIAL_GOTY_CATEGORIES.length}-pick grid…`;
   const generation = ++ballotPreviewGeneration;
   try {
     const rows = OFFICIAL_GOTY_CATEGORIES.map(([key, label]) => ({ key, label, game:ballotPicks()[key] }));
@@ -541,9 +549,18 @@ async function showBallotReview() {
       item.addEventListener("keydown", event => { if (["Enter", " "].includes(event.key)) { event.preventDefault(); edit(); } });
     }
     resizeBallotPreview(); $("#exportBallot").disabled = false; $("#ballotStatus").textContent = "";
-  } catch (error) { $("#ballotStatus").textContent = error.message || "Could not prepare your grid. Close it and choose Do all to try again."; }
+  } catch (error) { $("#ballotStatus").textContent = error.message || "Could not prepare your grid. Close it and choose Select now to try again."; }
 }
 $("#closeBallotReview").addEventListener("click", () => $("#ballotReview").close());
+$("#pickAgain").addEventListener("click", () => {
+  ballotPreviewGeneration++;
+  ballotYears[year] = {};
+  saveBallot();
+  $("#ballotReview").close();
+  ballotReturnToReview = false;
+  ballotIndex = 0;
+  openPicker(OFFICIAL_GOTY_CATEGORIES[0][0]);
+});
 $("#exportBallot").addEventListener("click", async () => {
   const button = $("#exportBallot"); button.disabled = true; button.setAttribute("aria-busy", "true");
   const poster = $("#ballotPoster").contentDocument?.querySelector(".goty-export-poster");
@@ -581,10 +598,13 @@ async function loadResults(query) {
   if (query && query.length < 2) { $("#searchStatus").textContent = "Type at least two characters."; return; }
   $("#searchStatus").textContent = "Fetching games…";
   try {
-    const response = await fetch("/api/goty?" + new URLSearchParams({ year, category: activeCategory.startsWith("custom-") ? "custom" : activeCategory, q: query }), { signal: searchController.signal });
-    const data = await response.json();
+    let data;
+    if (query) {
+      const response = await fetch("/api/goty?" + new URLSearchParams({ year, category: activeCategory.startsWith("custom-") ? "custom" : activeCategory, q: query }), { signal: searchController.signal });
+      data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Game search is unavailable. Please try again.");
+    } else data = await nomineeCache.get(activeCategory);
     if (generation !== searchGeneration) return;
-    if (!response.ok) throw new Error(data.error || "Game search is unavailable. Please try again.");
     $("#searchStatus").textContent = data.results?.length ? "" : "No matching games found. Try another title.";
     for (const game of data.results || []) {
       const button = document.createElement("button");
