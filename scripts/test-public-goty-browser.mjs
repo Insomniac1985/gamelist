@@ -34,6 +34,8 @@ try {
   assert.equal(await preview.locator('[data-choose="disappointment"]').count(), 0);
   assert.equal(await page.title(), "My GOTYs 2026"); assert.equal(await page.locator("h1").innerText(), "Your games of the year 2026");
   assert.equal(await page.locator("#picksHeading").innerText(), "Make your picks");
+  const headingGap=await page.evaluate(() => document.querySelector(".goty-section > .goty-help").getBoundingClientRect().top-document.querySelector("#picksHeading").getBoundingClientRect().bottom);
+  assert.ok(headingGap>=8 && headingGap<=18, `Compact title/paragraph gap: ${headingGap}`);
   assert.match(await page.locator("#picksHeading").evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
   assert.equal(await preview.locator('[data-remove-category="fun"]').count(), 0);
   await preview.locator('[data-remove-category="singleplayer"]').hover();
@@ -45,6 +47,8 @@ try {
   assert.ok(desktopRemove.y + desktopRemove.height <= desktopCard.y, "Desktop delete button sits above the card beside the category title");
   assert.equal(await preview.locator('[data-add-category]').innerText(), "+\nAdd category");
   assert.equal(await preview.locator('[data-add-category]').evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+  await preview.locator('[data-add-category]').hover();
+  await page.waitForFunction(() => { const style=getComputedStyle(document.querySelector("#pickingPoster").contentDocument.querySelector("[data-add-category]")); return style.color === "rgb(0, 92, 255)" && style.borderTopColor === "rgb(0, 92, 255)"; });
   assert.equal(await preview.locator('.goty-export-cover-fallback').first().evaluate(el => getComputedStyle(el).backgroundImage), "none");
   assert.equal(await page.locator("#download").evaluate(el => getComputedStyle(el).position), "fixed");
   assert.equal(await page.locator("#download").isVisible(), false);

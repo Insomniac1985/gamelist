@@ -87,6 +87,8 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       .goty-export-card{border-width:2px}
       .goty-export-add-section{position:absolute;top:42px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;width:435px;height:304px;background:rgba(0,0,0,.5);color:#fff;font:700 72px/1 monospace;cursor:pointer}
       .goty-export-add-section::after{display:none}
+      .goty-export-add-section:is(:hover,:focus-visible){border-color:${controls};color:${controls}}
+      .goty-export-add-section:focus-visible{outline:2px solid ${controls};outline-offset:3px}
       .goty-export-add-label{font:700 22px/1.3 "Cascadia Code",monospace}
       .goty-export-card[role=button]:focus-visible{outline:3px solid ${main};outline-offset:3px}
       .goty-export-card[role=button]:hover{border-color:${main}}
