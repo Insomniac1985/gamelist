@@ -5,6 +5,7 @@ import { normalizeCategoryState, categoryCatalog, categoryChoices, activeCategor
 import { gotyYearForDate, gotyThemeForYear } from "./goty-theme.js";
 import { bindCardHoverSounds, setSoundsDisabled, setSessionSoundsEnabled, getSoundStatus } from "./card-hover-sound.js";
 import { loadSvgAssets, svgAsset } from "./svg-assets.js";
+import { createGotyNomineeCache } from "./goty-nominee-cache.js";
 
 const $ = selector => document.querySelector(selector);
 const STORAGE_KEY = "gamelist:public-goty:v1";
@@ -12,9 +13,16 @@ const readStored = key => { try { return JSON.parse(localStorage.getItem(key) ||
 const saved = readStored(STORAGE_KEY) || {};
 let site = readStored("gamelist:settings:v1") || {};
 const year = gotyYearForDate();
+const nomineeCache = createGotyNomineeCache({ year });
+void nomineeCache.preload();
 const BALLOT_STORAGE_KEY = "gamelist:public-goty-ballot:v1";
 const storedBallot = readStored(BALLOT_STORAGE_KEY) || {};
 const ballotYears = storedBallot.years && typeof storedBallot.years === "object" && !Array.isArray(storedBallot.years) ? storedBallot.years : {};
+let retiredBallotRemoved = false;
+for (const picks of Object.values(ballotYears)) {
+  if (picks && typeof picks === "object" && Object.hasOwn(picks, "award-creation")) { delete picks["award-creation"]; retiredBallotRemoved = true; }
+}
+if (retiredBallotRemoved) { try { localStorage.setItem(BALLOT_STORAGE_KEY, JSON.stringify({ years:ballotYears })); } catch {} }
 const ballotPicks = () => ballotYears[year] && typeof ballotYears[year] === "object" ? ballotYears[year] : (ballotYears[year] = {});
 let ballotIndex = -1, ballotReturnToReview = false, ballotPreviewGeneration = 0;
 const imageSettings = () => {
@@ -373,9 +381,7 @@ $("#customCategoryForm").addEventListener("submit", event => {
 
 async function loadHero() {
   try {
-    const response = await fetch("/api/goty?" + new URLSearchParams({ year, category: "fun" }), { signal: AbortSignal.timeout(12000) });
-    if (!response.ok) return;
-    const data = await response.json();
+    const data = await nomineeCache.get("fun");
     heroGames = (data.results || []).filter(game => coverUrl(game));
     renderHero();
   } catch { /* The trophy remains visible when nominee artwork is unavailable. */ }
@@ -520,7 +526,7 @@ async function showBallotReview() {
   $("#picker").close();
   if (!$("#ballotReview").open) $("#ballotReview").showModal();
   $("#exportBallot").disabled = true;
-  $("#ballotStatus").textContent = "Preparing your 25-pick grid…";
+  $("#ballotStatus").textContent = `Preparing your ${OFFICIAL_GOTY_CATEGORIES.length}-pick grid…`;
   const generation = ++ballotPreviewGeneration;
   try {
     const rows = OFFICIAL_GOTY_CATEGORIES.map(([key, label]) => ({ key, label, game:ballotPicks()[key] }));
@@ -541,7 +547,7 @@ async function showBallotReview() {
       item.addEventListener("keydown", event => { if (["Enter", " "].includes(event.key)) { event.preventDefault(); edit(); } });
     }
     resizeBallotPreview(); $("#exportBallot").disabled = false; $("#ballotStatus").textContent = "";
-  } catch (error) { $("#ballotStatus").textContent = error.message || "Could not prepare your grid. Close it and choose Do all to try again."; }
+  } catch (error) { $("#ballotStatus").textContent = error.message || "Could not prepare your grid. Close it and choose Select now to try again."; }
 }
 $("#closeBallotReview").addEventListener("click", () => $("#ballotReview").close());
 $("#exportBallot").addEventListener("click", async () => {
@@ -581,10 +587,13 @@ async function loadResults(query) {
   if (query && query.length < 2) { $("#searchStatus").textContent = "Type at least two characters."; return; }
   $("#searchStatus").textContent = "Fetching games…";
   try {
-    const response = await fetch("/api/goty?" + new URLSearchParams({ year, category: activeCategory.startsWith("custom-") ? "custom" : activeCategory, q: query }), { signal: searchController.signal });
-    const data = await response.json();
+    let data;
+    if (query) {
+      const response = await fetch("/api/goty?" + new URLSearchParams({ year, category: activeCategory.startsWith("custom-") ? "custom" : activeCategory, q: query }), { signal: searchController.signal });
+      data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Game search is unavailable. Please try again.");
+    } else data = await nomineeCache.get(activeCategory);
     if (generation !== searchGeneration) return;
-    if (!response.ok) throw new Error(data.error || "Game search is unavailable. Please try again.");
     $("#searchStatus").textContent = data.results?.length ? "" : "No matching games found. Try another title.";
     for (const game of data.results || []) {
       const button = document.createElement("button");

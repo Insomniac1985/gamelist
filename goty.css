@@ -39,11 +39,13 @@
 .goty-help { color:var(--muted); font-size:12px; line-height:1.8; }
 .goty-help a { color:var(--accent-2); }
 .goty-section > .goty-help { margin:4px 0 12px; }
-.goty-do-all { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:0 0 16px; }
+.goty-ballot-section { margin:24px 0 0; }
+.goty-ballot-section h3 { margin:0; font-family:var(--display-title-font); font-size:clamp(20px,3vw,32px); color:transparent; background:linear-gradient(135deg,var(--title-gradient-start,var(--accent)),var(--title-gradient-end,var(--accent))); background-clip:text; -webkit-background-clip:text; }
+.goty-ballot-section > .goty-help { margin:8px 0 12px; }
 .goty-ballot-actions { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin:16px 0; }
 .goty-ballot-actions .goty-help { margin:0; }
-.goty-ballot-preview { position:relative; width:100%; aspect-ratio:1; overflow:hidden; border-radius:12px; }
-.goty-ballot-preview iframe { position:absolute; inset:0 auto auto 0; width:3000px; height:3000px; border:0; transform-origin:top left; }
+.goty-ballot-preview { position:relative; width:100%; aspect-ratio:5 / 4; overflow:hidden; border-radius:12px; }
+.goty-ballot-preview iframe { position:absolute; inset:0 auto auto 0; width:3000px; height:2400px; border:0; transform-origin:top left; }
 #ballotStatus:empty { display:none; }
 .goty-heading-title { display:flex; align-items:center; gap:12px; min-width:0; }
 .goty-section .goty-picks-heading .goty-heading-title h2 { margin:0; min-width:0; color:transparent; background:linear-gradient(135deg,var(--title-gradient-start,var(--accent)),var(--title-gradient-end,var(--accent))); background-clip:text; -webkit-background-clip:text; }
@@ -142,8 +144,8 @@ body.goty-landing .goty-search-dialog .goty-search-content { padding:24px; borde
   .goty-section .goty-picks-heading > .goty-heading-title:first-child { grid-column:1 / -1; grid-row:1; align-self:center; }
   .goty-section .goty-picks-heading .goty-heading-title h2 { font-size:clamp(20px,6vw,34px); white-space:nowrap; margin:0; }
   .goty-section > .goty-help { grid-column:1 / -1; grid-row:2; margin:4px 0 12px; }
-  .goty-do-all { grid-column:1 / -1; grid-row:3; }
-  .goty-mobile-picks { grid-column:1 / -1; grid-row:4; }
+  .goty-mobile-picks { grid-column:1 / -1; grid-row:3; }
+  .goty-ballot-section { grid-column:1 / -1; grid-row:4; }
   #status { grid-column:1 / -1; grid-row:5; }
   .goty-disclaimer { grid-row:6; }
   .goty-heading-actions .download-icon { width:22px; height:22px; }

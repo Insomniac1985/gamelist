@@ -329,7 +329,9 @@ Open `/goty` to create a personal **My Games of the Year YYYY** image without si
 
 Signed-in hosts can use **Import yours, Name** below the hero paragraph to copy their saved GOTY picks for the current year into the landing. Import updates matching categories, preserves unrelated local picks, and adds missing categories when there is room within the eight-category limit.
 
-**Do all** below **Choose 'em** walks through all 25 game-focused award categories in official ballot order. Picks advance automatically, with Previous and Next controls for reviewing choices. Progress is saved on the current device separately from the eight-category image. After all 25 picks, select any category in the grid to edit it and use **Export grid image** to download a 5 × 5, 3000 × 3000 PNG.
+The **Choose all categories** section below the preview opens the full ballot with **Select now**. It follows the published category order with Game of the Year last, covering 24 game-focused categories. Picks advance automatically, with Previous and Next controls for reviewing choices. Progress is saved on the current device separately from the eight-category image. After all 24 picks, select any category in the grid to edit it and use **Export grid image** to download a 6 × 4, 3000 × 2400 PNG.
+
+The landing preloads all Game Awards nominee lists in the background on entry and caches them on the device by year. The hero, regular picker and full ballot share those results, including categories with matching nominees. Returning visits reuse the stored lists; changed nominee lists refresh automatically. Failed requests can be retried, and empty results refresh after 15 minutes.
 
 The landing uses a compact default Gamelist logo and favicon tinted to the site's main color. Both image formats use the default Gamelist logo in the header. A configured custom logo appears to the left of **Created with**, vertically centered with the credit, and both image logos use the image theme's color.
 

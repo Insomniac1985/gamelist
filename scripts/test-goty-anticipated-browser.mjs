@@ -64,6 +64,9 @@ try {
   assert.equal(await page.getByRole("link", { name:"Make your GOTYs", exact:true }).getAttribute("href"), "/goty");
   const yearBox = await page.locator(".goty-year-select").boundingBox(), ownBox = await page.locator(".goty-make-own-button").boundingBox();
   assert.ok(ownBox.x + ownBox.width <= yearBox.x && Math.abs(ownBox.y - yearBox.y) < 3, "Make your GOTYs sits before the year on desktop");
+  const desktopEdit = await page.locator("#gotyEditButton").boundingBox(), desktopDownload = await page.locator("#gotySaveButton").boundingBox();
+  assert.equal(ownBox.height, desktopEdit.height, "Make your GOTYs matches the edit button height");
+  assert.equal(ownBox.height, desktopDownload.height, "Make your GOTYs matches the download button height");
   assert.equal(await page.locator(".goty-make-own-button").evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 0, 57)", "The button uses the site's main color");
   const initial = await page.evaluate(() => window.anticipatedTest.state());
   assert.deepEqual(initial.played.sort(), played.map(game => game.id).sort(), "Radar games do not enter played-game categories");
@@ -103,12 +106,16 @@ try {
   assert.match((await page.evaluate(() => window.anticipatedTest.export())).text, /Z Preordered/, "A saved pick remains exportable after leaving Radar");
   await load();
   await page.locator('#gotyGrid .goty-card[data-id="preorder-z"]').waitFor();
+  for (const width of [320, 390, 689]) {
+    await page.setViewportSize({ width, height:1000 });
+    assert.equal(await page.getByRole("link", { name:"Make your GOTYs", exact:true }).isVisible(), true);
+    const mobileLink = await page.locator(".goty-make-own-button").boundingBox(), mobileYear = await page.locator(".goty-year-select").boundingBox();
+    const edit = await page.locator("#gotyEditButton").boundingBox(), download = await page.locator("#gotySaveButton").boundingBox();
+    assert.ok(mobileLink.x >= 0 && mobileLink.x + mobileLink.width <= width, "The new link fits the mobile viewport");
+    assert.ok(Math.abs(edit.y - download.y) < 1 && mobileYear.y >= edit.y + edit.height && mobileLink.y >= mobileYear.y + mobileYear.height, `Three mobile rows at ${width}px: ${JSON.stringify({edit,download,mobileYear,mobileLink})}`);
+    assert.equal(mobileLink.height, edit.height); assert.equal(mobileLink.height, download.height);
+  }
   await page.setViewportSize({ width:390, height:1000 });
-  assert.equal(await page.getByRole("link", { name:"Make your GOTYs", exact:true }).isVisible(), true);
-  const mobileLink = await page.locator(".goty-make-own-button").boundingBox();
-  const mobileYear = await page.locator(".goty-year-select").boundingBox();
-  assert.ok(mobileLink.x >= 0 && mobileLink.x + mobileLink.width <= 390, "The new link fits the mobile viewport");
-  assert.ok(mobileLink.x + mobileLink.width <= mobileYear.x && Math.abs(mobileLink.y - mobileYear.y) < 3, "Make your GOTYs also sits before the year on mobile");
   await page.locator("#gotyEditButton").click();
   assert.equal(await anticipated.locator('.goty-choice-card.is-selected').getAttribute("data-game-id"), "preorder-z", "The Radar selection survives reload and mobile layout");
   await anticipated.locator('[data-game-id="preorder-z"]').click();

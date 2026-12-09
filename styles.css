@@ -989,8 +989,9 @@ html.theme-font-mata {
 .goty-make-own-button {
   display: inline-flex;
   align-items: center;
-  height: 34px;
-  min-height: 34px;
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
   padding: 7px 10px;
   font-size: 12px;
   text-decoration: none;
@@ -1001,6 +1002,39 @@ html.theme-font-mata {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+.goty-edit-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 689px) {
+  .goty-section .column-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px 10px;
+  }
+  .goty-section .column-head > div:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .goty-head-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    grid-column: 2;
+    grid-row: 1;
+    gap: 6px;
+    margin-left: 0;
+  }
+  .goty-year-actions { display: contents; }
+  .goty-edit-actions { order: 0; }
+  .goty-year-select { order: 1; }
+  .goty-make-own-button { order: 2; }
 }
 
 .goty-section .column-head {
@@ -18903,19 +18937,6 @@ html.theme-light .primary-button.stream-start-action:hover {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
-  .goty-section .column-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(2, 36px);
-    align-items: start;
-    gap: 6px 10px;
-  }
-
-  .goty-section .column-head > div:first-child {
-    grid-column: 1;
-    grid-row: 1;
-    min-width: 0;
-  }
-
   .goty-title-row {
     align-items: flex-start;
     flex-direction: column;
@@ -18932,37 +18953,8 @@ html.theme-light .primary-button.stream-start-action:hover {
     display: none;
   }
 
-  .goty-head-actions {
-    display: contents;
-  }
-
-  .goty-year-actions {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-self: end;
-  }
-
-  .goty-year-select {
-    width: 88px;
-    margin: 0;
-  }
-
   .goty-year-select .platform-logo-select {
     justify-self: center;
-  }
-
-  .goty-save-button,
-  .goty-edit-button {
-    grid-row: 1;
-    align-self: start;
-  }
-
-  .goty-edit-button {
-    grid-column: 2;
-  }
-
-  .goty-save-button {
-    grid-column: 3;
   }
 
   .goty-grid {

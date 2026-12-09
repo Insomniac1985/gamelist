@@ -51,9 +51,13 @@
         </div>
       </div>
       <p class="goty-help">Start with any category or add your own. You’ll see The Game Awards nominees for inspiration, but the picks are truly yours, choose any game you played this year, new or old.<br>Make room for your favorites with up to 8 categories. Choose your GOTY, add or remove the rest to make it your year. Have fun :D</p>
-      <div class="goty-do-all"><button class="ghost-button" id="doAll" type="button">Do all</button><span class="goty-help">Choose all 25 official game categories, one by one.</span></div>
       <div id="mobilePicks" class="goty-grid goty-mobile-picks"></div>
       <div class="goty-picking-preview" id="pickingViewport"><div class="goty-picking-size" id="pickingSize"><iframe id="pickingPoster" title="Your games of the year: pick games and remove categories" sandbox="allow-same-origin"></iframe></div></div>
+      <section class="goty-ballot-section" aria-labelledby="allCategoriesHeading">
+        <h3 id="allCategoriesHeading">Choose all categories</h3>
+        <p class="goty-help">Choose your favorites across all 24 game categories and share them together in one grid image.</p>
+        <button class="primary-button" id="doAll" type="button">Select now</button>
+      </section>
       <p id="status" role="status" aria-live="polite"></p>
       <p class="goty-disclaimer">Free to use. An unofficial fan-made tool, not affiliated with or endorsed by The Game Awards. Game names, artwork and trademarks belong to their respective owners.</p>
     </section>
@@ -88,10 +92,10 @@
     <div id="ballotNav" class="goty-ballot-actions" hidden><button id="ballotBack" class="ghost-button" type="button">Previous category</button><button id="ballotNext" class="primary-button" type="button">Next category</button></div>
   </div></dialog>
   <dialog id="ballotReview" class="goty-search-dialog"><div class="goty-search-content glass">
-    <div class="goty-search-head"><h2>Your 25 picks</h2><button id="closeBallotReview" class="icon-button" type="button" aria-label="Close picks grid">×</button></div>
+    <div class="goty-search-head"><h2>Your 24 picks</h2><button id="closeBallotReview" class="icon-button" type="button" aria-label="Close picks grid">×</button></div>
     <div class="goty-ballot-actions"><p class="goty-help">Select a category in the grid to change your pick.</p><button id="exportBallot" class="primary-button" type="button" disabled>Export grid image</button></div>
     <p id="ballotStatus" class="goty-help" role="status" aria-live="polite"></p>
-    <div id="ballotPreviewViewport" class="goty-ballot-preview"><iframe id="ballotPoster" title="Your 25 Game Awards picks in official category order" sandbox="allow-same-origin"></iframe></div>
+    <div id="ballotPreviewViewport" class="goty-ballot-preview"><iframe id="ballotPoster" title="Your 24 Game Awards picks, with Game of the Year last" sandbox="allow-same-origin"></iframe></div>
   </div></dialog>
 </body>
 </html>
