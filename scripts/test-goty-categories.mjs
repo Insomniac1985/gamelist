@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { normalizeCategoryState, activeCategories, categoryChoices } from "../goty-category-state.js";
-import { ALL_GOTY_CATEGORIES, GOTY_AWARD_CATEGORIES, AWARD_NOMINEES } from "../goty-data.js";
+import { ALL_GOTY_CATEGORIES, GOTY_CATEGORIES, GOTY_AWARD_CATEGORIES, AWARD_NOMINEES } from "../goty-data.js";
 import { publicGotyPoster } from "../goty-poster.js";
 const initial = normalizeCategoryState();
 assert.equal(initial.active[0], "fun"); assert.equal(initial.active.length, 6);
@@ -13,7 +13,11 @@ const hostile = normalizeCategoryState({ active: ["invalid", ...ALL_GOTY_CATEGOR
 assert.equal(hostile.active.length, 8); assert.equal(hostile.custom.length, 3); assert.equal(hostile.active[0], "fun");
 const custom = normalizeCategoryState({ active: ["custom-a", "fun"], custom: [{ key: "custom-a", title: "  Best   memories  " }, { key: "custom-b", title: "Most fun" }, { key: "custom-c", title: "Best memories" }] });
 assert.deepEqual(custom.custom, [{ key: "custom-a", title: "Best memories" }]);
-assert.equal(activeCategories(custom)[1][1], "Best memories");
+assert.equal(activeCategories(custom)[0][1], "Best memories");
+assert.deepEqual(custom.active, ["custom-a", "fun"], "Reordered categories survive normalization");
+assert.equal(activeCategories(custom)[1][1], "MY GOTY");
+assert.equal(GOTY_CATEGORIES[0][1], "MOST FUN", "The shared category name stays unchanged");
+assert.deepEqual(normalizeCategoryState({ custom: [{ key: "custom-0", title: "MY GOTY" }] }).custom, [], "The landing title cannot be duplicated");
 assert.equal(new Set(ALL_GOTY_CATEGORIES.map(([key]) => key)).size, ALL_GOTY_CATEGORIES.length);
 const excluded = ["award-performance", "award-community", "award-adaptation", "award-creation", "award-creator", "award-athlete", "award-team"];
 assert.ok(excluded.every(key => !ALL_GOTY_CATEGORIES.some(([id]) => id === key)));
@@ -32,4 +36,4 @@ assert.equal(AWARD_NOMINEES[2026].soundtrack.length, 5);
 assert.equal(AWARD_NOMINEES[2026]["award-impact"].length, 6);
 assert.equal(AWARD_NOMINEES[2026]["award-adventure"].length, 6);
 await assert.rejects(publicGotyPoster({ rows: Array.from({ length: 9 }, () => ({})) }), /up to 8 categories/);
-console.log("GOTY categories: pinned Most fun, eight-section limit, three-custom limit, invalid storage, duplicate titles and catalog integrity passed.");
+console.log("GOTY categories: required MY GOTY, saved category order, eight-section limit, three-custom limit, invalid storage, duplicate titles and catalog integrity passed.");

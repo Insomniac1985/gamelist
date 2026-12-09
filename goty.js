@@ -76,10 +76,10 @@ function save() {
 }
 
 function applyTheme() {
-  applySiteTheme(site);
+  applySiteTheme({ ...site, defaultOwner: "", customTheme: { ...site.customTheme, gamelistIcon: "assets/branding/Icon.png" } });
   setSoundsDisabled(site.disableSounds === true);
   renderSoundToggle();
-  if (!site.defaultOwner) $(".brand span").textContent = "Gamelist";
+  $(".brand span").textContent = "Gamelist";
   document.title = `My GOTYs ${year}`;
 }
 
@@ -98,7 +98,7 @@ $("#localSoundToggle").addEventListener("click", () => { setSessionSoundsEnabled
 
 function render() {
   $("#headingYear").textContent = year;
-  $("#picksHeading").textContent = "Make your picks";
+  $("#picksHeading").textContent = "Choose yours";
   shareRevision++; cachedShare = null;
   $("#pickCount").textContent = `${selected().length} / ${MAX_GOTY_CATEGORIES}`;
   $("#download").disabled = downloading || !canShare();
@@ -107,7 +107,7 @@ function render() {
   renderHero();
   $("#mobilePicks").innerHTML = activeCategories(categoryState).map(([key, label]) => {
     const game = picks()[key]; const cover = game && coverUrl(game);
-    return `<article class="goty-card goty-mobile-card${game ? "" : " goty-mobile-empty"}"><button class="goty-category-choice" type="button" data-pick="${html(key)}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}"><span class="goty-category">${html(label)}</span><span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span><strong class="goty-pick-title">${html(game?.title || "Choose your pick")}</strong></button>${key !== "fun" ? `<button class="icon-button goty-remove" type="button" data-remove-category="${html(key)}" aria-label="${game ? "Clear " + html(game.title) + " from " + html(label) : "Remove " + html(label) + " category"}" data-sound-action="delete">×</button>` : ""}</article>`;
+    return `<article class="goty-card goty-mobile-card${game ? "" : " goty-mobile-empty"}"><button class="goty-category-choice" type="button" data-pick="${html(key)}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}"><span class="goty-category">${html(label)}</span><span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span><strong class="goty-pick-title">${html(game?.title || "Choose your game")}</strong></button>${key !== "fun" ? `<button class="icon-button goty-remove" type="button" data-remove-category="${html(key)}" aria-label="${game ? "Clear " + html(game.title) + " from " + html(label) : "Remove " + html(label) + " category"}" data-sound-action="delete">×</button>` : ""}</article>`;
   }).join("") + (categoryState.active.length < MAX_GOTY_CATEGORIES ? '<article class="goty-card goty-mobile-card goty-add-card"><button class="goty-category-choice" type="button" data-add-category aria-label="Add categories"><span class="goty-cover goty-empty-cover"><span class="goty-add-content"><span class="goty-add-plus" aria-hidden="true">+</span><span>Add category</span></span></span></button></article>' : "");
   const generation = ++previewGeneration;
   if (mobileLayout.matches) return;
@@ -119,6 +119,7 @@ function render() {
       if (generation !== previewGeneration) return;
       const node = await waitForPublicPoster($("#pickingPoster"), markup);
       if (generation !== previewGeneration) return;
+      bindCategoryReordering(node);
       for (const card of node.querySelectorAll("[data-choose]")) {
         card.addEventListener("click", () => openPicker(card.dataset.choose));
         card.addEventListener("keydown", event => { if (["Enter", " "].includes(event.key)) { event.preventDefault(); openPicker(card.dataset.choose); } });
@@ -157,6 +158,74 @@ function resizePickingPoster() {
   $("#pickingPoster").style.transform = `scale(${width / 1920})`;
 }
 new ResizeObserver(resizePickingPoster).observe($("#pickingViewport"));
+
+function moveCategory(key, targetKey) {
+  if (mobileLayout.matches || key === targetKey) return;
+  const from = categoryState.active.indexOf(key), to = categoryState.active.indexOf(targetKey);
+  if (from < 0 || to < 0) return;
+  categoryState.active.splice(from, 1);
+  categoryState.active.splice(to, 0, key);
+  save(); render();
+}
+
+function bindCategoryReordering(node) {
+  let drag = null, suppressClick = false;
+  const doc = node.ownerDocument;
+  const items = [...node.querySelectorAll("[data-category]")];
+  const clearTargets = () => items.forEach(item => item.classList.remove("is-drop-target"));
+  node.addEventListener("dragstart", event => event.preventDefault());
+  doc.addEventListener("click", event => {
+    if (!suppressClick) return;
+    suppressClick = false; event.preventDefault(); event.stopImmediatePropagation();
+  }, true);
+  node.addEventListener("pointerdown", event => {
+    suppressClick = false;
+    if (mobileLayout.matches || event.pointerType !== "mouse" || event.button !== 0 || event.target.closest("button")) return;
+    const item = event.target.closest("[data-category]");
+    if (item) {
+      event.preventDefault();
+      drag = { item, id:event.pointerId, x:event.clientX, y:event.clientY, active:false, target:null };
+    }
+  });
+  doc.addEventListener("pointermove", event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    if (!drag.active && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+    if (!drag.active) {
+      drag.active = true; drag.item.setPointerCapture(event.pointerId); drag.item.classList.add("is-dragging");
+    }
+    event.preventDefault();
+    clearTargets();
+    drag.target = doc.elementFromPoint(event.clientX, event.clientY)?.closest("[data-category]");
+    if (drag.target !== drag.item) drag.target?.classList.add("is-drop-target");
+  });
+  const endDrag = event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const current = drag; drag = null;
+    clearTargets(); current.item.classList.remove("is-dragging");
+    if (current.item.hasPointerCapture(event.pointerId)) current.item.releasePointerCapture(event.pointerId);
+    if (!current.active) return;
+    suppressClick = true;
+    if (event.type === "pointerup" && current.target) moveCategory(current.item.dataset.category, current.target.dataset.category);
+  };
+  doc.addEventListener("pointerup", endDrag);
+  doc.addEventListener("pointercancel", endDrag);
+  for (const item of items) {
+    for (const image of item.querySelectorAll("img")) image.draggable = false;
+    const heading = item.querySelector(".goty-export-category");
+    heading.tabIndex = 0;
+    heading.title = "Drag to reorder, or use Alt + Left / Right";
+    heading.addEventListener("keydown", event => {
+      if (!event.altKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      const index = categoryState.active.indexOf(item.dataset.category);
+      const target = categoryState.active[index + (event.key === "ArrowLeft" ? -1 : 1)];
+      if (target) {
+        moveCategory(item.dataset.category, target);
+        previewWork.then(() => $("#pickingPoster").contentDocument?.querySelector(`[data-category="${item.dataset.category}"] .goty-export-category`)?.focus());
+      }
+    });
+  }
+}
 
 function removeCategory(key) {
   if (key === "fun") return;

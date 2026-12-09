@@ -49,7 +49,7 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
   const css = gameOfTheYearExportCss({ theme, main, accent, gradient: theme.gradient ? theme.gradientColor : main, bg: background, glowPrimary: sourceColor(theme.glowPrimary), glowSecondary: sourceColor(theme.glowSecondary) });
   const cards = rows.map((row, index) => {
     const cover = covers[index];
-    const game = row.game || { title: "Choose your pick" };
+    const game = row.game || { title: "Choose your game" };
     const studio = [game.developer, game.publisher && game.publisher !== game.developer ? game.publisher : ""].filter(Boolean).join(" / ");
     const genres = Array.isArray(game.genres) ? game.genres : String(game.genres || "").split(",");
     const tags = [...new Set([...genres, ...(Array.isArray(game.tags) ? game.tags : [])].map(tag => String(tag).trim()).filter(Boolean))].slice(0, 2);
@@ -92,6 +92,9 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       .goty-export-add-label{font:700 22px/1.3 "Cascadia Code",monospace}
       .goty-export-card[role=button]:focus-visible{outline:3px solid ${main};outline-offset:3px}
       .goty-export-card[role=button]:hover{border-color:${main}}
+      [data-category] .goty-export-category{cursor:grab;user-select:none}
+      [data-category].is-dragging .goty-export-category{cursor:grabbing}
+      [data-category].is-drop-target .goty-export-card,[data-category] .goty-export-category:focus-visible{outline:3px solid ${controls};outline-offset:3px}
       .goty-export-cover-fallback{position:relative;background:rgba(0,0,0,.5)}
       .goty-export-add{position:absolute;inset:0;display:grid;place-items:center;font:700 72px/1 monospace;color:#fff}
       .goty-export-removable .goty-export-category{padding-right:44px;box-sizing:border-box}
