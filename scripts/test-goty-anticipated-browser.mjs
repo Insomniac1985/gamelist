@@ -61,9 +61,10 @@ try {
   await page.route("**/*", route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
   const load = async () => { await page.goto(origin, { waitUntil:"domcontentloaded" }); await page.waitForFunction(() => window.anticipatedTest && !document.documentElement.classList.contains("theme-booting")); await page.locator("#gotyEditButton").waitFor({ state:"visible" }); };
   await load();
-  assert.equal(await page.getByRole("link", { name:"Make your own", exact:true }).getAttribute("href"), "/goty");
+  assert.equal(await page.getByRole("link", { name:"Make your GOTYs", exact:true }).getAttribute("href"), "/goty");
   const yearBox = await page.locator(".goty-year-select").boundingBox(), ownBox = await page.locator(".goty-make-own-button").boundingBox();
-  assert.ok(ownBox.x >= yearBox.x + yearBox.width && Math.abs(ownBox.y - yearBox.y) < 3, "Make your own sits beside the year on desktop");
+  assert.ok(ownBox.x + ownBox.width <= yearBox.x && Math.abs(ownBox.y - yearBox.y) < 3, "Make your GOTYs sits before the year on desktop");
+  assert.equal(await page.locator(".goty-make-own-button").evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 0, 57)", "The button uses the site's main color");
   const initial = await page.evaluate(() => window.anticipatedTest.state());
   assert.deepEqual(initial.played.sort(), played.map(game => game.id).sort(), "Radar games do not enter played-game categories");
   assert.equal(initial.stats.length, 6, "Radar does not inflate yearly played stats");
@@ -103,11 +104,11 @@ try {
   await load();
   await page.locator('#gotyGrid .goty-card[data-id="preorder-z"]').waitFor();
   await page.setViewportSize({ width:390, height:1000 });
-  assert.equal(await page.getByRole("link", { name:"Make your own", exact:true }).isVisible(), true);
+  assert.equal(await page.getByRole("link", { name:"Make your GOTYs", exact:true }).isVisible(), true);
   const mobileLink = await page.locator(".goty-make-own-button").boundingBox();
   const mobileYear = await page.locator(".goty-year-select").boundingBox();
   assert.ok(mobileLink.x >= 0 && mobileLink.x + mobileLink.width <= 390, "The new link fits the mobile viewport");
-  assert.ok(mobileLink.x >= mobileYear.x + mobileYear.width && Math.abs(mobileLink.y - mobileYear.y) < 3, "Make your own also sits beside the year on mobile");
+  assert.ok(mobileLink.x + mobileLink.width <= mobileYear.x && Math.abs(mobileLink.y - mobileYear.y) < 3, "Make your GOTYs also sits before the year on mobile");
   await page.locator("#gotyEditButton").click();
   assert.equal(await anticipated.locator('.goty-choice-card.is-selected').getAttribute("data-game-id"), "preorder-z", "The Radar selection survives reload and mobile layout");
   await anticipated.locator('[data-game-id="preorder-z"]').click();

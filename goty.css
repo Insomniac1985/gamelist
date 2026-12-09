@@ -39,6 +39,12 @@
 .goty-help { color:var(--muted); font-size:12px; line-height:1.8; }
 .goty-help a { color:var(--accent-2); }
 .goty-section > .goty-help { margin:4px 0 12px; }
+.goty-do-all { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:0 0 16px; }
+.goty-ballot-actions { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin:16px 0; }
+.goty-ballot-actions .goty-help { margin:0; }
+.goty-ballot-preview { position:relative; width:100%; aspect-ratio:1; overflow:hidden; border-radius:12px; }
+.goty-ballot-preview iframe { position:absolute; inset:0 auto auto 0; width:3000px; height:3000px; border:0; transform-origin:top left; }
+#ballotStatus:empty { display:none; }
 .goty-heading-title { display:flex; align-items:center; gap:12px; min-width:0; }
 .goty-section .goty-picks-heading .goty-heading-title h2 { margin:0; min-width:0; color:transparent; background:linear-gradient(135deg,var(--title-gradient-start,var(--accent)),var(--title-gradient-end,var(--accent))); background-clip:text; -webkit-background-clip:text; }
 .goty-heading-title > button { flex-shrink:0; }
@@ -136,9 +142,10 @@ body.goty-landing .goty-search-dialog .goty-search-content { padding:24px; borde
   .goty-section .goty-picks-heading > .goty-heading-title:first-child { grid-column:1 / -1; grid-row:1; align-self:center; }
   .goty-section .goty-picks-heading .goty-heading-title h2 { font-size:clamp(20px,6vw,34px); white-space:nowrap; margin:0; }
   .goty-section > .goty-help { grid-column:1 / -1; grid-row:2; margin:4px 0 12px; }
-  .goty-mobile-picks { grid-column:1 / -1; grid-row:3; }
-  #status { grid-column:1 / -1; grid-row:4; }
-  .goty-disclaimer { grid-row:5; }
+  .goty-do-all { grid-column:1 / -1; grid-row:3; }
+  .goty-mobile-picks { grid-column:1 / -1; grid-row:4; }
+  #status { grid-column:1 / -1; grid-row:5; }
+  .goty-disclaimer { grid-row:6; }
   .goty-heading-actions .download-icon { width:22px; height:22px; }
   .goty-heading-actions #download { position:fixed; right:max(18px,env(safe-area-inset-right,0px)); bottom:calc(18px + env(safe-area-inset-bottom,0px)); z-index:30; height:56px; min-height:56px; padding:14px 18px; font-size:14px; max-width:calc(100vw - 36px); box-shadow:0 6px 24px rgba(0,0,0,.35); }
 }
