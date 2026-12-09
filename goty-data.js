@@ -5,7 +5,6 @@ export const GOTY_CATEGORIES = [
   ["indie", "FAVORITE INDIE", "Best Independent Game"],
   ["soundtrack", "FAVORITE SOUNDTRACK", "Best Score and Music"],
   ["surprise", "BIGGEST SURPRISE", ""],
-  ["disappointment", "BIGGEST DISAPPOINTMENT", ""],
 ];
 
 // Game-focused categories from https://thegameawards.com/categories.
@@ -25,7 +24,7 @@ export const GOTY_AWARD_CATEGORIES = [
   ["award-esports", "Best Esports Game"],
   ["award-anticipated", "Most Anticipated Game"],
 ].map(([key, title]) => [key, title, title]);
-export const ALL_GOTY_CATEGORIES = [...GOTY_CATEGORIES, ...GOTY_AWARD_CATEGORIES];
+export const ALL_GOTY_CATEGORIES = [...GOTY_CATEGORIES, ["disappointment", "BIGGEST DISAPPOINTMENT", ""], ...GOTY_AWARD_CATEGORIES];
 
 // Award nominations are editorial data, not an IGDB field. Keep their year and
 // source explicit; IGDB supplies the matching records and artwork at runtime.

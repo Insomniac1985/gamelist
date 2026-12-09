@@ -3,9 +3,12 @@ import { normalizeCategoryState, activeCategories, categoryChoices } from "../go
 import { ALL_GOTY_CATEGORIES } from "../goty-data.js";
 import { publicGotyPoster } from "../goty-poster.js";
 const initial = normalizeCategoryState();
-assert.equal(initial.active[0], "fun"); assert.equal(initial.active.length, 7);
-assert.equal(normalizeCategoryState(null).active.length, 7);
+assert.equal(initial.active[0], "fun"); assert.equal(initial.active.length, 6);
+assert.equal(normalizeCategoryState(null).active.length, 6);
 assert.deepEqual(normalizeCategoryState({ active: [] }).active, ["fun"]);
+assert.equal(initial.active.includes("disappointment"), false);
+assert.ok(categoryChoices(initial).some(([key]) => key === "disappointment"), "Biggest Disappointment remains available as an optional category");
+assert.ok(normalizeCategoryState({active:["fun","disappointment"]}).active.includes("disappointment"), "Existing category selections are preserved");
 const hostile = normalizeCategoryState({ active: ["invalid", ...ALL_GOTY_CATEGORIES.map(([key]) => key), "fun"], custom: Array.from({ length: 10 }, (_, index) => ({ key: `custom-${index}`, title: `Category ${index}` })) });
 assert.equal(hostile.active.length, 8); assert.equal(hostile.custom.length, 3); assert.equal(hostile.active[0], "fun");
 const custom = normalizeCategoryState({ active: ["custom-a", "fun"], custom: [{ key: "custom-a", title: "  Best   memories  " }, { key: "custom-b", title: "Most fun" }, { key: "custom-c", title: "Best memories" }] });

@@ -30,7 +30,8 @@ try {
   const preview = page.frameLocator("#pickingPoster");
   const waitSections = async count => { await preview.locator("[data-choose]").nth(count - 1).waitFor(); await page.waitForFunction(count => document.querySelector("#pickingPoster").contentDocument?.querySelectorAll("[data-choose]").length === count, count); };
   await page.waitForFunction(() => document.documentElement.classList.contains("theme-font-antique"));
-  await waitSections(7);
+  await waitSections(6);
+  assert.equal(await preview.locator('[data-choose="disappointment"]').count(), 0);
   assert.equal(await page.title(), "My GOTYs 2026"); assert.equal(await page.locator("h1").innerText(), "Your games of the year 2026");
   assert.equal(await page.locator("#picksHeading").innerText(), "Make your picks");
   assert.match(await page.locator("#picksHeading").evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
@@ -113,6 +114,7 @@ try {
   const categoryBoxes = await page.locator("#categoryOptions > button").evaluateAll(nodes => nodes.slice(0,4).map(el => { const r=el.getBoundingClientRect(); return {x:r.x,y:r.y}; }));
   assert.ok(categoryBoxes[0].x < categoryBoxes[1].x && categoryBoxes[1].x < categoryBoxes[2].x && Math.abs(categoryBoxes[0].y-categoryBoxes[2].y)<1 && categoryBoxes[3].y>categoryBoxes[0].y, "Category options have three columns on desktop");
   assert.equal(await page.locator('[data-category-option="award-direction"]').count(), 1);
+  await page.locator('[data-category-option="disappointment"]').click();
   await page.locator('[data-category-option="award-direction"]').click();
   assert.equal(await page.locator("#categoryCount").textContent(), "8 / 8 categories");
   assert.ok(await page.evaluate(() => window.soundEvents.includes("click")), "Main-page SFX is played by public controls");
