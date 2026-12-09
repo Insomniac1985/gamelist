@@ -94,6 +94,7 @@ try {
   await page.waitForFunction(() => { const style=getComputedStyle(document.querySelector("#pickingPoster").contentDocument.querySelector("[data-add-category]")); return style.color === "rgb(242, 163, 102)" && style.borderTopColor === "rgb(242, 163, 102)"; });
   await preview.locator('[data-choose="singleplayer"]').hover();
   assert.equal(await preview.locator('[data-choose="singleplayer"] .goty-export-add').evaluate(el => getComputedStyle(el).color), "rgb(242, 163, 102)");
+  assert.equal(await preview.locator('[data-choose="singleplayer"] h2').evaluate(el => getComputedStyle(el).color), "rgb(242, 163, 102)");
   assert.equal(await preview.locator('.goty-export-cover-fallback').first().evaluate(el => getComputedStyle(el).backgroundImage), "none");
   assert.equal(await page.locator("#download").evaluate(el => getComputedStyle(el).position), "fixed");
   assert.equal(await page.locator("#download").isVisible(), false);
@@ -109,8 +110,8 @@ try {
   assert.equal(await page.locator("#themeControl,#themeTrigger,#themeMenu").count(), 0);
   assert.equal(await page.locator("#pickingViewport").evaluate(el => getComputedStyle(el).borderRadius), "16px");
   assert.equal(await page.locator(".brand span").textContent(), "Gamelist");
-  assert.equal(await page.locator(".brand-mark").getAttribute("src"), "assets/branding/Icon.png");
-  assert.equal(await page.locator("link[rel='icon']").getAttribute("href"), "assets/branding/Icon.png");
+  assert.match(await page.locator(".brand-mark").getAttribute("src"), /^data:image\/png/);
+  assert.equal(await page.locator("link[rel='icon']").getAttribute("href"), await page.locator(".brand-mark").getAttribute("src"));
   assert.equal(await page.getByRole("link", { name: /Host your Gamelist/ }).locator(".github-icon").count(), 1);
   const hostActions = await page.locator(".goty-top-actions").evaluate(el => [...el.children].map(node => node.id || node.tagName)); assert.deepEqual(hostActions, ["localSoundToggle", "A"]);
   await page.waitForFunction(() => document.querySelector("#localSoundToggle svg"));

@@ -499,7 +499,7 @@ const STRINGS = {
     "BIGGEST SURPRISE": "MAYOR SORPRESA",
     "BIGGEST DISAPPOINTMENT": "MAYOR DECEPCIÓN",
     "MOST ANTICIPATED": "MÁS ESPERADO",
-    "Make your own": "Crea el tuyo",
+    "Make your GOTYs": "Crea tus GOTYs",
     "Choose your favorites from the games you played, plus your most anticipated game from Radar.": "Elige tus favoritos entre los juegos que has jugado y tu juego más esperado de Radar.",
     Complete: "Completo",
     "Complete +": "Completo +",

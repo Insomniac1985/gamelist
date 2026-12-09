@@ -1,5 +1,5 @@
 import { igdbCredentials } from "./igdb-account.js";
-import { AWARD_NOMINEES, ALL_GOTY_CATEGORIES, AWARD_CATEGORIES_ANY_RELEASE_YEAR } from "../../goty-data.js";
+import { AWARD_NOMINEES, ALL_GOTY_CATEGORIES, OFFICIAL_GOTY_CATEGORIES, AWARD_CATEGORIES_ANY_RELEASE_YEAR } from "../../goty-data.js";
 
 let tokenCache;
 let tokenPending;
@@ -9,7 +9,7 @@ export async function onRequestGet({ request, env = {} }) {
   const query = (url.searchParams.get("q") || "").trim();
   const year = url.searchParams.get("year") || String(new Date().getFullYear());
   const category = url.searchParams.get("category") || "fun";
-  const definition = ALL_GOTY_CATEGORIES.find(([key]) => key === category) || (category === "custom" ? ["custom", "", ""] : null);
+  const definition = [...ALL_GOTY_CATEGORIES, ...OFFICIAL_GOTY_CATEGORIES].find(([key]) => key === category) || (category === "custom" ? ["custom", "", ""] : null);
   if (!/^\d{4}$/.test(year) || !definition || query.length > 100) {
     return json({ error: "Invalid year, category or search." }, 400);
   }
@@ -68,7 +68,7 @@ export async function onRequestGet({ request, env = {} }) {
     }
     results = [...byName.values()];
     if (!query) results.sort((a, b) => nomineeOrder(a) - nomineeOrder(b));
-    const result = json({ results, source: query ? "" : AWARD_NOMINEES[year]?.source || "", awardCategory: query ? "" : definition[2] });
+    const result = json({ results, source: query ? "" : AWARD_NOMINEES[year]?.sources?.[category] || AWARD_NOMINEES[year]?.source || "", awardCategory: query ? "" : definition[2] });
     result.headers.set("Cache-Control", "public, max-age=3600, s-maxage=21600");
     await cache?.put(cacheKey, result.clone());
     return result;
