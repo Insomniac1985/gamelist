@@ -366,8 +366,12 @@ export function gameOfTheYearExportCss({ theme, main, accent, gradient, bg, glow
       width: 435px;
       height: 304px;
       padding: 16px 20px;
+      overflow: hidden;
       background: none;
       border: 0;
+      border-radius: 12px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
     }
     .goty-export-platform-head,
     .goty-export-platform-row {
