@@ -31,6 +31,9 @@ try {
   const preview = page.frameLocator("#pickingPoster");
   const waitSections = async count => { await preview.locator("[data-choose]").nth(count - 1).waitFor(); await page.waitForFunction(count => document.querySelector("#pickingPoster").contentDocument?.querySelectorAll("[data-choose]").length === count, count); };
   await page.waitForFunction(() => document.documentElement.classList.contains("theme-font-antique"));
+  await waitSections(7);
+  assert.equal(await preview.locator('[data-category="award-anticipated"] .goty-export-category').textContent(), "Most Anticipated Game");
+  await preview.locator('[data-remove-category="award-anticipated"]').click();
   await waitSections(6);
   assert.equal(await preview.locator('[data-choose="disappointment"]').count(), 0);
   assert.equal(await page.title(), "My GOTYs 2026"); assert.equal(await page.locator("h1").innerText(), "Showcase your games of 2026");
@@ -39,16 +42,29 @@ try {
   assert.equal(await preview.locator('[data-category="fun"] .goty-export-category').textContent(), "MY GOTY");
   const categoryOrder = () => preview.locator("[data-category]").evaluateAll(items => items.map(item => item.dataset.category));
   const waitCategoryOrder = order => page.waitForFunction(order => JSON.stringify([...document.querySelector("#pickingPoster").contentDocument.querySelectorAll("[data-category]")].map(item => item.dataset.category)) === JSON.stringify(order), order);
-  const dragCategory = async (from, to) => {
+  const dragCategory = async (from, to, cancel = false) => {
     await page.locator("#pickingViewport").scrollIntoViewIfNeeded();
     const source = await preview.locator(`[data-category="${from}"] .goty-export-category`).boundingBox();
     const target = await preview.locator(`[data-category="${to}"] .goty-export-category`).boundingBox();
     await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
     await page.mouse.down();
     await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
+    const ghost = preview.locator(".goty-drag-ghost");
+    assert.equal(await ghost.isVisible(), true, "A ghost follows the pointer while dragging");
+    assert.ok(Number(await ghost.evaluate(el => getComputedStyle(el).opacity)) < 1, "Drag ghost is translucent");
+    assert.ok(Number(await preview.locator(`[data-category="${from}"]`).evaluate(el => getComputedStyle(el).opacity)) < 1, "Original category is dimmed");
+    assert.ok(await preview.locator(`[data-category]:not([data-category="${from}"])`).first().evaluate(el => el.getAnimations().some(animation => animation.playState === "running")), "Other categories shake during dragging");
+    await page.emulateMedia({ reducedMotion:"reduce" });
+    assert.equal(await preview.locator(`[data-category]:not([data-category="${from}"])`).first().evaluate(el => el.getAnimations().length), 0, "Reduced motion disables shaking");
+    await page.emulateMedia({ reducedMotion:"no-preference" });
+    if (process.env.GOTY_DRAG_SCREENSHOT) await page.locator("#pickingViewport").screenshot({ path:process.env.GOTY_DRAG_SCREENSHOT });
+    if (cancel) await page.keyboard.press("Escape");
     await page.mouse.up();
+    assert.equal(await preview.locator(".goty-drag-ghost,.is-reordering").count(), 0, "Drop or cancellation removes drag effects");
   };
   const initialOrder = await categoryOrder();
+  await dragCategory("fun", "multiplayer", true);
+  assert.deepEqual(await categoryOrder(), initialOrder, "Cancelling a drag preserves category order");
   await dragCategory("fun", "multiplayer");
   const reordered = ["singleplayer", "multiplayer", "fun", ...initialOrder.slice(3)];
   await page.waitForFunction(order => JSON.stringify(JSON.parse(localStorage.getItem("gamelist:public-goty:v1")).categoryStates["2026"].active) === JSON.stringify(order), reordered);
@@ -75,7 +91,9 @@ try {
   assert.equal(await preview.locator('[data-add-category]').innerText(), "+\nAdd category");
   assert.equal(await preview.locator('[data-add-category]').evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
   await preview.locator('[data-add-category]').hover();
-  await page.waitForFunction(() => { const style=getComputedStyle(document.querySelector("#pickingPoster").contentDocument.querySelector("[data-add-category]")); return style.color === "rgb(0, 92, 255)" && style.borderTopColor === "rgb(0, 92, 255)"; });
+  await page.waitForFunction(() => { const style=getComputedStyle(document.querySelector("#pickingPoster").contentDocument.querySelector("[data-add-category]")); return style.color === "rgb(242, 163, 102)" && style.borderTopColor === "rgb(242, 163, 102)"; });
+  await preview.locator('[data-choose="singleplayer"]').hover();
+  assert.equal(await preview.locator('[data-choose="singleplayer"] .goty-export-add').evaluate(el => getComputedStyle(el).color), "rgb(242, 163, 102)");
   assert.equal(await preview.locator('.goty-export-cover-fallback').first().evaluate(el => getComputedStyle(el).backgroundImage), "none");
   assert.equal(await page.locator("#download").evaluate(el => getComputedStyle(el).position), "fixed");
   assert.equal(await page.locator("#download").isVisible(), false);
@@ -148,6 +166,10 @@ try {
   // Add an award category, reach the limit, then delete a section in the mockup.
   await openCategoryList();
   assert.equal(await page.locator('[data-category-option="fun"]').isDisabled(), true);
+  assert.equal(await page.locator('[data-category-option="fun"] > span').textContent(), "MY GOTY");
+  assert.equal(await page.locator('[data-category-option="singleplayer"] > span').textContent(), "Favorite Singleplayer");
+  assert.equal(await page.locator('[data-category-option="disappointment"] > span').textContent(), "Biggest Disappointment");
+  assert.equal(await page.locator('#otherCategory').textContent(), "Add a custom category");
   const categoryBoxes = await page.locator("#categoryOptions > button").evaluateAll(nodes => nodes.slice(0,4).map(el => { const r=el.getBoundingClientRect(); return {x:r.x,y:r.y}; }));
   assert.ok(categoryBoxes[0].x < categoryBoxes[1].x && categoryBoxes[1].x < categoryBoxes[2].x && Math.abs(categoryBoxes[0].y-categoryBoxes[2].y)<1 && categoryBoxes[3].y>categoryBoxes[0].y, "Category options have three columns on desktop");
   assert.equal(await page.locator('[data-category-option="award-direction"]').count(), 1);

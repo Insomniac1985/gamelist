@@ -87,16 +87,24 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       .goty-export-card{border-width:2px}
       .goty-export-add-section{position:absolute;top:42px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;width:435px;height:304px;background:rgba(0,0,0,.5);color:#fff;font:700 72px/1 monospace;cursor:pointer}
       .goty-export-add-section::after{display:none}
-      .goty-export-add-section:is(:hover,:focus-visible){border-color:${controls};color:${controls}}
-      .goty-export-add-section:focus-visible{outline:2px solid ${controls};outline-offset:3px}
+      .goty-export-add-section:is(:hover,:focus-visible){border-color:${main};color:${main}}
+      .goty-export-add-section:focus-visible{outline:2px solid ${main};outline-offset:3px}
       .goty-export-add-label{font:700 22px/1.3 "Cascadia Code",monospace}
       .goty-export-card[role=button]:focus-visible{outline:3px solid ${main};outline-offset:3px}
       .goty-export-card[role=button]:hover{border-color:${main}}
       [data-category] .goty-export-category{cursor:grab;user-select:none}
       [data-category].is-dragging .goty-export-category{cursor:grabbing}
+      .is-reordering [data-category],.is-reordering [data-category] *{cursor:grabbing}
+      .is-reordering [data-category].is-dragging{opacity:.24}
+      .is-reordering [data-category]:not(.is-dragging){animation:gotyCategoryShake .32s ease-in-out infinite alternate;transform-origin:50% 70%}
+      .is-reordering [data-category]:nth-child(even){animation-delay:-.16s}
+      .goty-drag-ghost{position:fixed;z-index:100;pointer-events:none;opacity:.72;transform:rotate(-1deg) scale(1.02);filter:drop-shadow(0 18px 22px rgba(0,0,0,.4))}
+      @keyframes gotyCategoryShake{from{transform:translateX(-.8px) rotate(-.45deg)}to{transform:translateX(.8px) rotate(.45deg)}}
+      @media(prefers-reduced-motion:reduce){.is-reordering [data-category]:not(.is-dragging){animation:none}.goty-drag-ghost{transform:none}}
       [data-category].is-drop-target .goty-export-card,[data-category] .goty-export-category:focus-visible{outline:3px solid ${controls};outline-offset:3px}
       .goty-export-cover-fallback{position:relative;background:rgba(0,0,0,.5)}
       .goty-export-add{position:absolute;inset:0;display:grid;place-items:center;font:700 72px/1 monospace;color:#fff}
+      .goty-export-card[role=button]:is(:hover,:focus-visible) .goty-export-add{color:${main}}
       .goty-export-removable .goty-export-category{padding-right:44px;box-sizing:border-box}
       .goty-export-remove{position:absolute;right:0;top:2px;z-index:5;box-sizing:border-box;display:grid;place-items:center;flex:0 0 32px;width:32px;min-width:32px;max-width:32px;height:32px;min-height:32px;max-height:32px;aspect-ratio:1;padding:0;line-height:1;font-size:24px;color:${theme.mode === "light" ? "#151925" : "#f6f7fb"};background:${theme.mode === "light" ? "#e8edf5" : "#161619"}}
       .goty-export-remove:is(:hover,:focus-visible){background:${controls};color:#fff}

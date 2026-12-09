@@ -3868,11 +3868,10 @@ function renderGameOfTheYear() {
   el.gotyGrid.style.setProperty("--goty-bottom-start", String(wrappedColumns - gotyCards.length % wrappedColumns + 1));
   el.gotyGrid.hidden = !gotyCards.length;
   el.gotyGrid.innerHTML = gotyCards.map(({ labelText, game }, index) => {
-    const edgeClass = index >= gotyCards.length - 2 ? "goty-card-edge-right" : index === 0 ? "goty-card-edge-left" : "";
     const bottomStartClass = index === gotyCards.length - gotyCards.length % wrappedColumns && gotyCards.length % wrappedColumns ? "goty-card-centered-row-start" : "";
     const cover = coverDisplayUrl(game.cover || "") || platformLogo(game.platform || "PS5");
     return `
-      <button class="goty-card ${edgeClass} ${bottomStartClass}" type="button" data-id="${escapeHtml(game.id)}" aria-label="${escapeHtml(`${labelText}: ${game.title}`)}">
+      <button class="goty-card ${bottomStartClass}" type="button" data-id="${escapeHtml(game.id)}" aria-label="${escapeHtml(`${labelText}: ${game.title}`)}">
         <span class="goty-category">${escapeHtml(labelText)}</span>
         <span class="goty-cover"><img src="${escapeHtml(cover)}" alt="" loading="lazy" decoding="async"></span>
         ${gameOfTheYearHoverInfo(game, "goty-hover-info")}

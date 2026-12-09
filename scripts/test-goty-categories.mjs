@@ -3,8 +3,9 @@ import { normalizeCategoryState, activeCategories, categoryChoices } from "../go
 import { ALL_GOTY_CATEGORIES, GOTY_CATEGORIES, GOTY_AWARD_CATEGORIES, AWARD_NOMINEES } from "../goty-data.js";
 import { publicGotyPoster } from "../goty-poster.js";
 const initial = normalizeCategoryState();
-assert.equal(initial.active[0], "fun"); assert.equal(initial.active.length, 6);
-assert.equal(normalizeCategoryState(null).active.length, 6);
+assert.equal(initial.active[0], "fun"); assert.equal(initial.active.length, 7);
+assert.equal(normalizeCategoryState(null).active.length, 7);
+assert.ok(initial.active.includes("award-anticipated"), "Most Anticipated Game is included by default");
 assert.deepEqual(normalizeCategoryState({ active: [] }).active, ["fun"]);
 assert.equal(initial.active.includes("disappointment"), false);
 assert.ok(categoryChoices(initial).some(([key]) => key === "disappointment"), "Biggest Disappointment remains available as an optional category");

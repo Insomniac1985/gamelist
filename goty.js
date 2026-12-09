@@ -242,9 +242,25 @@ function bindCategoryReordering(node) {
     if (!drag || drag.id !== event.pointerId) return;
     if (!drag.active && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
     if (!drag.active) {
+      const bounds = drag.item.getBoundingClientRect();
+      drag.offsetX = drag.x - bounds.left; drag.offsetY = drag.y - bounds.top;
+      drag.ghost = drag.item.cloneNode(true);
+      drag.ghost.removeAttribute("data-category");
+      drag.ghost.classList.add("goty-drag-ghost");
+      drag.ghost.setAttribute("aria-hidden", "true"); drag.ghost.inert = true;
+      drag.ghost.querySelector(".goty-export-remove")?.remove();
+      for (const element of drag.ghost.querySelectorAll("[data-choose],[tabindex]")) {
+        element.removeAttribute("data-choose"); element.removeAttribute("tabindex");
+      }
+      drag.ghost.style.width = `${bounds.width}px`; drag.ghost.style.height = `${bounds.height}px`;
+      doc.body.append(drag.ghost);
+      node.classList.add("is-reordering");
+      drag.item.querySelector(".goty-export-category").focus({ preventScroll:true });
       drag.active = true; drag.item.setPointerCapture(event.pointerId); drag.item.classList.add("is-dragging");
     }
     event.preventDefault();
+    drag.ghost.style.left = `${event.clientX - drag.offsetX}px`;
+    drag.ghost.style.top = `${event.clientY - drag.offsetY}px`;
     clearTargets();
     drag.target = doc.elementFromPoint(event.clientX, event.clientY)?.closest("[data-category]");
     if (drag.target !== drag.item) drag.target?.classList.add("is-drop-target");
@@ -252,6 +268,7 @@ function bindCategoryReordering(node) {
   const endDrag = event => {
     if (!drag || drag.id !== event.pointerId) return;
     const current = drag; drag = null;
+    current.ghost?.remove(); node.classList.remove("is-reordering");
     clearTargets(); current.item.classList.remove("is-dragging");
     if (current.item.hasPointerCapture(event.pointerId)) current.item.releasePointerCapture(event.pointerId);
     if (!current.active) return;
@@ -260,6 +277,15 @@ function bindCategoryReordering(node) {
   };
   doc.addEventListener("pointerup", endDrag);
   doc.addEventListener("pointercancel", endDrag);
+  doc.addEventListener("lostpointercapture", endDrag);
+  doc.addEventListener("keydown", event => {
+    if (event.key === "Escape" && drag?.active) {
+      event.preventDefault(); endDrag({ pointerId:drag.id, type:"pointercancel" });
+    }
+  });
+  doc.defaultView.addEventListener("blur", () => {
+    if (drag) endDrag({ pointerId:drag.id, type:"pointercancel" });
+  });
   for (const item of items) {
     for (const image of item.querySelectorAll("img")) image.draggable = false;
     const heading = item.querySelector(".goty-export-category");
