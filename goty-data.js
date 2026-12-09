@@ -34,35 +34,43 @@ export const AWARD_NOMINEES = {
     fun: ["007 First Light", "CONTROL Resonant", "Grand Theft Auto VI", "The Legend of Zelda: Ocarina of Time", "Phantom Blade Zero", "Resident Evil Requiem"],
     singleplayer: ["007 First Light", "The Blood of Dawnwalker", "CONTROL Resonant", "Grand Theft Auto VI", "Resident Evil Requiem"],
     multiplayer: ["Big Walk", "Call of Duty: Modern Warfare 4", "Gears of War: E-Day", "Marathon", "Meccha Chameleon", "Orbitals"],
-    indie: ["Big Walk", "Cairn", "Denshattack!", "Mewgenics!", "Mina the Hollower"],
-    soundtrack: ["Ace Combat 8: Wings of Theve", "Grand Theft Auto VI", "Mixtape", "Phantom Blade Zero"],
+    indie: ["Big Walk", "Cairn", "Denshattack!", "Mewgenics", "Mina the Hollower"],
+    soundtrack: ["Ace Combat 8: Wings of Theve", "Grand Theft Auto VI", "Mixtape", "Phantom Blade Zero", "The Legend of Zelda: Ocarina of Time"],
     surprise: [],
     disappointment: [],
   },
 };
 
-// Game records for the additional game-focused awards.
+// Complete game-focused nominee lists, checked against the official category pages:
+// https://thegameawards.com/categories (2026, checked 9 December 2026).
+// Duplicate award categories share the default lists to stay synchronized.
 Object.assign(AWARD_NOMINEES[2026], {
   "award-narrative": AWARD_NOMINEES[2026].singleplayer,
   "award-indie": AWARD_NOMINEES[2026].indie,
   "award-music": AWARD_NOMINEES[2026].soundtrack,
   "award-multiplayer": AWARD_NOMINEES[2026].multiplayer,
-  "award-direction": ["CONTROL Resonant", "Grand Theft Auto VI"],
-  "award-art": ["CONTROL Resonant", "Phantom Blade Zero"],
-  "award-audio": ["Grand Theft Auto VI", "Resident Evil Requiem"],
-  "award-impact": ["Big Walk", "Cairn"],
-  "award-accessibility": ["Forza Horizon 6", "Gears of War: E-Day"],
-  "award-ongoing": ["Fortnite", "Final Fantasy XIV"],
-  "award-debut": ["Esoteric Ebb", "REPLACED"],
-  "award-mobile": ["Arknights: Endfield", "Pokemon Champions"],
-  "award-vr": ["Into the Radius 2", "Thief VR: Legacy of Shadow"],
-  "award-action": ["Phantom Blade Zero", "Saros"],
-  "award-adventure": ["CONTROL Resonant", "Resident Evil Requiem"],
-  "award-rpg": ["The Blood of Dawnwalker", "Monster Hunter Stories 3: Twisted Reflection"],
-  "award-fighting": ["2XKO", "Invincible VS"],
-  "award-family": ["Pokemon Pokopia", "LEGO Batman: Legacy of the Dark Knight"],
-  "award-strategy": ["Mewgenics!", "Slay the Spire 2"],
-  "award-racing": ["Forza Horizon 6", "Screamer"],
-  "award-esports": ["Counter-Strike 2", "VALORANT"],
-  "award-anticipated": ["Fable", "The Witcher IV"],
+  "award-direction": ["CONTROL Resonant", "Grand Theft Auto VI", "Phantom Blade Zero", "Pragmata", "Resident Evil Requiem"],
+  "award-art": ["CONTROL Resonant", "Grand Theft Auto VI", "Mouse: P.I. for Hire", "Phantom Blade Zero", "The Legend of Zelda: Ocarina of Time"],
+  "award-audio": ["Ace Combat 8: Wings of Theve", "CONTROL Resonant", "Grand Theft Auto VI", "Resident Evil Requiem", "Star Wars: Galactic Racer"],
+  "award-impact": ["Big Walk", "Cairn", "Forever Ago", "Life is Strange: Reunion", "Lily’s World XD", "Mixtape"],
+  "award-accessibility": ["Assassin’s Creed Black Flag Resynced", "Forza Horizon 6", "Gears of War: E-Day", "Marvel’s Wolverine", "Rhythm Heaven Groove"],
+  "award-ongoing": ["ARC Raiders", "Final Fantasy XIV", "Fortnite", "No Man’s Sky", "The Witcher 3: Wild Hunt"],
+  "award-debut": ["Dressmaker", "Esoteric Ebb", "Orbitals", "REPLACED", "Silver Pines"],
+  "award-mobile": ["Arknights: Endfield", "Monster Hunter Outlanders", "Neverness to Everness", "Pokémon Champions", "Where Winds Meet"],
+  "award-vr": ["Forefront", "Into the Radius 2", "Little Nightmares VR: Altered Echoes", "Teenage Mutant Ninja Turtles: Empire City", "Thief VR: Legacy of Shadow"],
+  "award-action": ["Ace Combat 8: Wings of Theve", "Gears of War: E-Day", "Onimusha: Way of the Sword", "Phantom Blade Zero", "Saros"],
+  "award-adventure": ["007 First Light", "CONTROL Resonant", "Grand Theft Auto VI", "Pragmata", "Resident Evil Requiem", "The Legend of Zelda: Ocarina of Time"],
+  "award-rpg": ["Final Fantasy Resonance", "Fire Emblem: Fortune’s Weave", "Monster Hunter Stories 3: Twisted Reflection", "The Blood of Dawnwalker", "Trails in the Sky 2nd Chapter"],
+  "award-fighting": ["2XKO", "Avatar Legends: The Fighting Game", "Invincible VS", "Marvel Tōkon: Fighting Souls", "My Hero Academia: All’s Justice"],
+  "award-family": ["Big Walk", "LEGO Batman: Legacy of the Dark Knight", "Nintendo Switch Sports Resort", "Pokémon Pokopia", "Yoshi and the Mysterious Book"],
+  "award-strategy": ["Mewgenics", "Planet Zoo 2", "Pokémon Pokopia", "Slay the Spire 2", "Star Wars Zero Company"],
+  "award-racing": ["EA Sports FC 27", "Forza Horizon 6", "Nintendo Switch Sports Resort", "Screamer", "Star Wars: Galactic Racer"],
+  "award-esports": ["Counter-Strike 2", "Dota 2", "League of Legends", "Mobile Legends: Bang Bang", "VALORANT"],
+  "award-anticipated": ["Fable", "Final Fantasy VII Revelation", "God of War Laufey", "Resident Evil Veronica", "The Witcher IV"],
 });
+
+// These awards consider continuing games and releases from earlier years.
+// When IGDB has same-named records, prefer the original release, not the GOTY year.
+export const AWARD_CATEGORIES_ANY_RELEASE_YEAR = [
+  "award-mobile", "award-ongoing", "award-fighting", "award-esports",
+];
