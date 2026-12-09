@@ -75,6 +75,8 @@ body.goty-landing .goty-search-dialog .goty-search-content { padding:24px; borde
 .goty-search-head h2 { font-family:var(--display-title-font); font-size:20px; margin:0; }
 .goty-search-label { display:grid; gap:10px; font-size:12px; }
 .goty-search-label input { min-width:0; }
+#searchStatus { margin:24px 0 0; color:var(--muted); font-size:12px; line-height:1.6; }
+#searchStatus:empty { display:none; }
 .goty-results { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:20px; }
 .goty-result { display:flex; flex-direction:column; gap:8px; padding:10px; width:100%; font-size:12px; text-align:left; overflow-wrap:anywhere; }
 .goty-result img,.goty-result-placeholder { width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:7px; }
