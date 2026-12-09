@@ -32,6 +32,8 @@ let soundIconsReady = false;
 let heroGames = [];
 let hostDisappointment = null;
 let heroSignature = "";
+let hostSignedIn = false;
+let hostDataReady = false;
 const mobileLayout = matchMedia("(max-width:689px)");
 // Match the main mobile header: hide after leaving the top, reveal at the top.
 const mobileHeader = $(".goty-nav");
@@ -74,6 +76,58 @@ function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ year, years, categoryStates: { ...categoryStates, [year]: categoryState } })); }
   catch { $("#status").textContent = "Device storage is unavailable. You can still download your image."; }
 }
+
+async function hostSessionActive() {
+  try {
+    const response = await fetch("/api/auth", { cache:"no-store", signal:AbortSignal.timeout(5000) });
+    return response.ok && (await response.json()).ok === true;
+  } catch { return false; }
+}
+function renderHostImport() {
+  const button = $("#importHostPicks");
+  button.hidden = !hostSignedIn || !hostDataReady;
+  button.textContent = `Import yours, ${String(site.defaultOwner || "User").trim() || "User"}`;
+}
+hostSessionActive().then(active => { hostSignedIn = active; renderHostImport(); });
+window.addEventListener("storage", event => {
+  if (event.key === "gamelist-editor-signal") hostSessionActive().then(active => { hostSignedIn = active; renderHostImport(); });
+});
+$("#importHostPicks").addEventListener("click", async () => {
+  const button = $("#importHostPicks"), status = $("#hostImportStatus");
+  button.disabled = true; button.setAttribute("aria-busy", "true");
+  status.hidden = true;
+  try {
+    hostSignedIn = await hostSessionActive();
+    if (!hostSignedIn) { renderHostImport(); throw new Error("Sign in to your Gamelist to import your picks."); }
+    const response = await fetch("/api/sync", { cache:"no-store", signal:AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error("Could not load your saved picks. Please try again.");
+    const data = await response.json();
+    if (!data.settings || !Array.isArray(data.games)) throw new Error("Could not load your saved picks. Please try again.");
+    const games = new Map(data.games.filter(game => !game.deletedAt && game.title).map(game => [String(game.id), game]));
+    const hostPicks = data.settings.gameOfTheYear?.[year]?.picks || {};
+    let imported = 0, skipped = 0;
+    for (const [key, id] of Object.entries(hostPicks)) {
+      const game = games.get(String(id));
+      if (!game || !definition(key)) continue;
+      if (!categoryState.active.includes(key)) {
+        if (categoryState.active.length >= MAX_GOTY_CATEGORIES) { skipped++; continue; }
+        categoryState.active.push(key);
+      }
+      picks()[key] = {
+        id: /^\d+$/.test(String(game.igdbId || "")) ? `igdb:${game.igdbId}` : String(game.id),
+        igdbId: game.igdbId, title:game.title, cover:game.cover || "",
+        year:String(game.releaseDate || "").slice(0, 4) || game.year || "", releaseDate:game.releaseDate || "",
+        developer:game.developer || "", publisher:game.publisher || "", genres:game.genres || [], tags:game.tags || [],
+        metadataVersion:game.metadataVersion || 0,
+      };
+      imported++;
+    }
+    if (imported) { save(); render(); }
+    status.textContent = imported ? `Imported ${imported} of your picks.` : `No saved GOTY picks for ${year} were imported.`;
+    if (skipped) status.textContent += ` Make room in your 8 categories to import ${skipped} more.`;
+  } catch (error) { status.textContent = error.message || "Could not import your picks. Please try again."; }
+  finally { status.hidden = false; button.disabled = false; button.removeAttribute("aria-busy"); }
+});
 
 function applyTheme() {
   applySiteTheme({ ...site, defaultOwner: "", customTheme: { ...site.customTheme, gamelistIcon: "assets/branding/Icon.png" } });
@@ -472,6 +526,8 @@ fetch("/version.json", { cache: "no-store" }).then(response => response.ok ? res
     if (!data) return;
     if (!data.settings || typeof data.settings !== "object") return;
     site = data.settings;
+    hostDataReady = true;
+    renderHostImport();
     const excludedId = site.gameOfTheYear?.[year]?.picks?.disappointment;
     hostDisappointment = (data.games || []).find(game => String(game.id) === String(excludedId)) || null;
     applyTheme();

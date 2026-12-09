@@ -18,6 +18,7 @@ try {
   await page.route("**/api/**", async route => {
     const url = new URL(route.request().url()); apiRequests.push({ path: url.pathname, params: url.search });
     assert.equal(route.request().method(), "GET");
+    if (url.pathname === "/api/auth") return route.fulfill({ json: { ok:false } });
     if (url.pathname === "/api/sync") return route.fulfill({ json: { settings: siteTheme, games: [hostBad] } });
     if (url.pathname === "/api/cover") return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><path fill="#abcdef" d="M0 0h300v400H0z"/></svg>' });
     if (url.pathname !== "/api/goty") return route.abort();
@@ -34,6 +35,7 @@ try {
   assert.equal(await preview.locator('[data-choose="disappointment"]').count(), 0);
   assert.equal(await page.title(), "My GOTYs 2026"); assert.equal(await page.locator("h1").innerText(), "Showcase your games of 2026");
   assert.equal(await page.locator("#picksHeading").innerText(), "Choose 'em");
+  assert.equal(await page.locator("#importHostPicks").isVisible(), false, "Visitors do not see host import");
   assert.equal(await preview.locator('[data-category="fun"] .goty-export-category').textContent(), "MY GOTY");
   const categoryOrder = () => preview.locator("[data-category]").evaluateAll(items => items.map(item => item.dataset.category));
   const waitCategoryOrder = order => page.waitForFunction(order => JSON.stringify([...document.querySelector("#pickingPoster").contentDocument.querySelectorAll("[data-category]")].map(item => item.dataset.category)) === JSON.stringify(order), order);
@@ -85,7 +87,7 @@ try {
   assert.equal(await page.locator("#reset,#year,select,#suggestionNote").count(), 0);
   assert.ok(!(await page.locator("body").innerText()).includes("Ready to share"));
   assert.equal(await page.locator("#status").textContent(), "");
-  assert.match(await page.locator(".goty-help").first().innerText(), /choose any game you played this year, new or old\./);
+  assert.match(await page.locator(".goty-section > .goty-help").innerText(), /choose any game you played this year, new or old\./);
   assert.equal(await page.locator("#themeControl,#themeTrigger,#themeMenu").count(), 0);
   assert.equal(await page.locator("#pickingViewport").evaluate(el => getComputedStyle(el).borderRadius), "16px");
   assert.equal(await page.locator(".brand span").textContent(), "Gamelist");
@@ -193,10 +195,10 @@ try {
   assert.equal(await page.locator("#download").isVisible(), true);
   await page.locator("#download").hover();
   await page.waitForFunction(() => getComputedStyle(document.querySelector("#download")).backgroundColor === "rgb(0, 92, 255)");
-  assert.equal(await page.locator("#download .download-icon path").first().evaluate(el => getComputedStyle(el).animationIterationCount), "infinite");
+  assert.equal(await page.locator("#download .download-arrow").evaluate(el => getComputedStyle(el).animationIterationCount), "infinite");
   assert.equal(await page.locator("#download .download-icon path").last().evaluate(el => getComputedStyle(el).animationName), "none");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  assert.equal(await page.locator("#download .download-icon path").first().evaluate(el => getComputedStyle(el).animationName), "none");
+  assert.equal(await page.locator("#download .download-arrow").evaluate(el => getComputedStyle(el).animationName), "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   assert.equal(await page.locator("#status").textContent(), "");
   await page.waitForFunction(() => document.querySelectorAll("#heroRing img").length===2 && [...document.querySelectorAll("#heroRing img")].some(img=>img.src.includes("nominee-1")));
@@ -350,6 +352,6 @@ try {
   await page.waitForFunction(() => getComputedStyle(document.querySelector(".goty-nav")).opacity === "1");
   const restingNav=await page.locator(".goty-nav").boundingBox();
   assert.ok(1000-restingNav.y-restingNav.height<80, "Branding moves down when download is hidden");
-  assert.deepEqual(errors, []); assert.ok(apiRequests.every(request => ["/api/sync", "/api/goty", "/api/cover"].includes(request.path)));
+  assert.deepEqual(errors, []); assert.ok(apiRequests.every(request => ["/api/sync", "/api/auth", "/api/goty", "/api/cover"].includes(request.path)));
   console.log("Public GOTY: interactive desktop mockup, two-column mobile, required MY GOTY, award/custom categories, 8/3 limits, persistence, year themes, trophy carousel/exclusions, shared SFX/toggle and PNG metadata passed.");
 } finally { await browser.close(); server.kill(); }
