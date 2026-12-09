@@ -76,6 +76,12 @@ try {
   }
   await page.locator("#ballotReview").waitFor({ state:"visible" });
   await page.waitForFunction(() => !document.querySelector("#exportBallot").disabled);
+  await page.locator("#exportBallot").hover();
+  assert.equal(await page.locator("#exportBallot .download-arrow").evaluate(el => getComputedStyle(el).animationIterationCount), "infinite");
+  assert.equal(await page.locator("#exportBallot clipPath rect").getAttribute("height"), "18.5");
+  await page.emulateMedia({ reducedMotion:"reduce" });
+  assert.equal(await page.locator("#exportBallot .download-arrow").evaluate(el => getComputedStyle(el).animationName), "none");
+  await page.emulateMedia({ reducedMotion:"no-preference" });
   assert.equal(await page.locator("#ballotReview h2").first().evaluate(el => getComputedStyle(el).color), "rgb(0, 92, 255)", "The results title uses the site's main color");
   const reviewContent = page.locator("#ballotReview .goty-search-content");
   assert.ok(await reviewContent.evaluate(el => el.scrollHeight > el.clientHeight), "The full desktop grid has a scrollable review surface");

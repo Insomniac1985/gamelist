@@ -13,7 +13,8 @@
 .goty-intro .goty-import-status { margin-top:10px; font-size:12px; }
 .goty-hero-art { --orbit-radius:185px; --hero-card-width:124px; --hero-card-height:178px; flex:0 0 520px; height:350px; perspective:1100px; overflow:hidden; touch-action:pan-y; user-select:none; cursor:grab; mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent); }
 .goty-hero-art.is-dragging { cursor:grabbing; }
-.goty-hero-stage { position:relative; width:100%; height:100%; transform:rotateX(-12deg); transform-style:preserve-3d; }
+.goty-hero-stage { position:relative; width:100%; height:100%; transform:rotateX(var(--hero-tilt,-12deg)); transform-style:preserve-3d; transition:transform 240ms ease-out; }
+.goty-hero-art.is-dragging .goty-hero-stage { transition:none; }
 .goty-hero-ring { position:absolute; inset:0; transform-style:preserve-3d; animation:gotyHeroLoop 24s linear infinite; }
 .goty-hero-trophy { position:absolute; left:50%; top:50%; width:110px; height:110px; color:#ffe985; transform:translate(-50%,-50%) translateZ(0); }
 .goty-hero-trophy .trophy-icon { width:100%; height:100%; stroke:currentColor; filter:drop-shadow(0 0 10px rgba(255,217,102,.25)); }
@@ -28,7 +29,7 @@
 .goty-shell { padding-bottom:24px; }
 .goty-heading-actions .download-icon { width:18px; height:18px; flex:none; stroke:currentColor; }
 .goty-heading-actions #download:hover { background:var(--accent); color:#fff; }
-.goty-heading-actions #download:is(:hover,:focus-visible):not(:disabled) .download-arrow { animation:gotyDownloadArrow 1.4s linear infinite; }
+:is(.goty-heading-actions #download,#exportBallot):is(:hover,:focus-visible):not(:disabled) .download-arrow { animation:gotyDownloadArrow 1.4s linear infinite; }
 @keyframes gotyDownloadArrow {
   0% { transform:translateY(-8px); opacity:0; }
   20%,65% { opacity:1; }
@@ -113,7 +114,7 @@ body.goty-landing .goty-search-dialog .goty-search-content { padding:24px; borde
 @media(min-width:801px) { .goty-results { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 @media(min-width:1100px) { .goty-results { grid-template-columns:repeat(6,minmax(0,1fr)); } }
 @media(max-width:400px) { .goty-results { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(prefers-reduced-motion:reduce) { .goty-hero-ring,.goty-heading-actions #download:is(:hover,:focus-visible):not(:disabled) .download-arrow { animation:none; } }
+@media(prefers-reduced-motion:reduce) { .goty-hero-ring,:is(.goty-heading-actions #download,#exportBallot):is(:hover,:focus-visible):not(:disabled) .download-arrow { animation:none; } }
 
 @media(max-width:689px) {
   body.goty-landing { overflow-x:clip; padding-bottom:0; }

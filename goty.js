@@ -191,7 +191,7 @@ function render() {
   renderHero();
   $("#mobilePicks").innerHTML = activeCategories(categoryState).map(([key, label]) => {
     const game = picks()[key]; const cover = game && coverUrl(game);
-    return `<article class="goty-card goty-mobile-card${game ? "" : " goty-mobile-empty"}"><button class="goty-category-choice" type="button" data-pick="${html(key)}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}"><span class="goty-category">${html(label)}</span><span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span><strong class="goty-pick-title">${html(game?.title || "Choose your game")}</strong></button>${key !== "fun" ? `<button class="icon-button goty-remove" type="button" data-remove-category="${html(key)}" aria-label="${game ? "Clear " + html(game.title) + " from " + html(label) : "Remove " + html(label) + " category"}" data-sound-action="delete">×</button>` : ""}</article>`;
+    return `<article class="goty-card goty-mobile-card${game ? "" : " goty-mobile-empty"}"><button class="goty-category-choice" type="button" data-pick="${html(key)}" aria-label="${html(label + ': ' + (game?.title || 'Choose a game'))}"><span class="goty-category">${html(label)}</span><span class="goty-cover ${cover ? "" : "goty-empty-cover"}">${cover ? `<img src="${html(cover)}" alt="">` : '<span aria-hidden="true">+</span>'}</span><strong class="goty-pick-title">${html(game?.title || "Choose your game")}</strong></button>${key !== "fun" || game ? `<button class="icon-button goty-remove" type="button" data-remove-category="${html(key)}" aria-label="${game ? "Clear " + html(game.title) + " from " + html(label) : "Remove " + html(label) + " category"}" data-sound-action="delete">×</button>` : ""}</article>`;
   }).join("") + (categoryState.active.length < MAX_GOTY_CATEGORIES ? '<article class="goty-card goty-mobile-card goty-add-card"><button class="goty-category-choice" type="button" data-add-category aria-label="Add categories"><span class="goty-cover goty-empty-cover"><span class="goty-add-content"><span class="goty-add-plus" aria-hidden="true">+</span><span>Add category</span></span></span></button></article>' : "");
   const generation = ++previewGeneration;
   if (mobileLayout.matches) return;
@@ -336,8 +336,8 @@ function bindCategoryReordering(node) {
 }
 
 function removeCategory(key) {
-  if (key === "fun") return;
   if (picks()[key]) { delete picks()[key]; save(); render(); return; }
+  if (key === "fun") return;
   categoryState.active = categoryState.active.filter(id => id !== key);
   if (key.startsWith("custom-")) { categoryState.custom = categoryState.custom.filter(row => row.key !== key); delete picks()[key]; }
   save(); render(); renderCategoryOptions();
@@ -425,7 +425,7 @@ heroSwipeArea.addEventListener("pointerdown", event => {
   if (!animation) return;
   cancelAnimationFrame(heroMomentum);
   animation.play();
-  heroDrag = { id:event.pointerId, animation, x:event.clientX, y:event.clientY, lastX:event.clientX, lastTime:performance.now(), velocity:0, dragging:false, start:Number(animation.currentTime || 0), duration:Number(animation.effect.getTiming().duration), factor:24000 / (heroSwipeArea.clientWidth * 2) };
+  heroDrag = { id:event.pointerId, touch:event.pointerType === "touch", animation, x:event.clientX, y:event.clientY, lastX:event.clientX, lastTime:performance.now(), velocity:0, dragging:false, start:Number(animation.currentTime || 0), duration:Number(animation.effect.getTiming().duration), factor:24000 / (heroSwipeArea.clientWidth * 2) };
   heroSwipeArea.setPointerCapture(event.pointerId);
 });
 heroSwipeArea.addEventListener("pointermove", event => {
@@ -433,8 +433,8 @@ heroSwipeArea.addEventListener("pointermove", event => {
   if (!drag || drag.id !== event.pointerId) return;
   const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
   if (!drag.dragging) {
-    if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { heroDrag = null; return; }
-    if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
+    if (drag.touch && Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { heroDrag = null; heroSwipeArea.releasePointerCapture(event.pointerId); return; }
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
     drag.dragging = true;
     drag.animation.pause();
     heroSwipeArea.classList.add("is-dragging");
@@ -443,12 +443,14 @@ heroSwipeArea.addEventListener("pointermove", event => {
   drag.velocity = (event.clientX - drag.lastX) / Math.max(8, now - drag.lastTime);
   drag.lastX = event.clientX; drag.lastTime = now;
   drag.animation.currentTime = wrapHeroTime(drag.start - dx * drag.factor, drag.duration);
+  heroSwipeArea.style.setProperty("--hero-tilt", `${-12 - Math.max(-10, Math.min(10, dy * .08))}deg`);
 });
 function endHeroSwipe(event) {
   const drag = heroDrag;
   if (!drag || drag.id !== event.pointerId) return;
   heroDrag = null;
   heroSwipeArea.classList.remove("is-dragging");
+  heroSwipeArea.style.removeProperty("--hero-tilt");
   if (heroSwipeArea.hasPointerCapture(event.pointerId)) heroSwipeArea.releasePointerCapture(event.pointerId);
   if (!drag.dragging) return;
   let velocity = event.type === "pointercancel" || performance.now() - drag.lastTime > 100 ? 0 : Math.max(-2, Math.min(2, drag.velocity));

@@ -66,7 +66,7 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
     const olderYear = /^\d{4}$/.test(String(releaseYear)) && Number(releaseYear) < Number(year) ? releaseYear : "";
     // Keep the normal GOTY cover, blurred artwork, panel and title styling.
     // Public picks have no collection metadata, completion data or KPI panels.
-    return `<div class="goty-export-item${interactive && row.key !== "fun" ? " goty-export-removable" : ""}"${interactive ? ` data-category="${escape(row.key)}"` : ballot ? ` data-ballot-key="${escape(row.key)}"` : ""}>
+    return `<div class="goty-export-item${interactive && (row.key !== "fun" || row.game) ? " goty-export-removable" : ""}"${interactive ? ` data-category="${escape(row.key)}"` : ballot ? ` data-ballot-key="${escape(row.key)}"` : ""}>
       <strong class="goty-export-category">${escape(row.label)}</strong>
       <article class="goty-export-card${interactive && !row.game ? " goty-export-empty" : ""}"${interactive ? ` role="button" tabindex="0" data-choose="${escape(row.key)}" aria-label="${escape(row.label + ': ' + (row.game?.title || 'Choose a game'))}"` : ""}>
         ${cover ? `<img class="goty-export-card-bg" src="${escape(cover)}" alt="">` : ""}
@@ -76,7 +76,7 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
         </div>
         ${olderYear ? `<div class="goty-export-card-meta"><span class="goty-export-release-year">${escape(olderYear)}</span></div>` : ""}
       </article>
-      ${interactive && row.key !== "fun" ? `<button type="button" class="icon-button goty-export-remove" data-remove-category="${escape(row.key)}" data-sound-action="delete" aria-label="${row.game ? 'Clear ' + escape(row.game.title) + ' from ' + escape(row.label) : 'Remove ' + escape(row.label) + ' category'}">×</button>` : ""}
+      ${interactive && (row.key !== "fun" || row.game) ? `<button type="button" class="icon-button goty-export-remove" data-remove-category="${escape(row.key)}" data-sound-action="delete" aria-label="${row.game ? 'Clear ' + escape(row.game.title) + ' from ' + escape(row.label) : 'Remove ' + escape(row.label) + ' category'}">×</button>` : ""}
     </div>`;
   });
   if (interactive && rows.length < 8) cards.push(`<div class="goty-export-item"><button class="goty-export-card goty-export-add-section" type="button" data-add-category aria-label="Add categories"><span aria-hidden="true">+</span><span class="goty-export-add-label">Add category</span></button></div>`);

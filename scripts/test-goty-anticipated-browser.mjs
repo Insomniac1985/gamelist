@@ -67,6 +67,12 @@ try {
   const desktopEdit = await page.locator("#gotyEditButton").boundingBox(), desktopDownload = await page.locator("#gotySaveButton").boundingBox();
   assert.equal(ownBox.height, desktopEdit.height, "Select your GOTYs matches the edit button height");
   assert.equal(ownBox.height, desktopDownload.height, "Select your GOTYs matches the download button height");
+  await page.locator("#gotySaveButton").hover();
+  assert.equal(await page.locator("#gotySaveButton .download-arrow").evaluate(el => getComputedStyle(el).animationIterationCount), "infinite");
+  assert.equal(await page.locator("#gotySaveButton clipPath rect").getAttribute("height"), "18.5");
+  await page.emulateMedia({ reducedMotion:"reduce" });
+  assert.equal(await page.locator("#gotySaveButton .download-arrow").evaluate(el => getComputedStyle(el).animationName), "none");
+  await page.emulateMedia({ reducedMotion:"no-preference" });
   assert.equal(await page.locator(".goty-make-own-button").evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 0, 57)", "The button uses the site's main color");
   const initial = await page.evaluate(() => window.anticipatedTest.state());
   assert.deepEqual(initial.played.sort(), played.map(game => game.id).sort(), "Radar games do not enter played-game categories");

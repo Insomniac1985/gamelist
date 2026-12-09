@@ -1201,6 +1201,21 @@ html.theme-gradient .goty-section .column-head h2 .trophy-icon {
   stroke-width: 2;
 }
 
+.goty-save-button:is(:hover, :focus-visible):not(:disabled) .download-arrow {
+  animation: gotyMainDownloadArrow 1.4s linear infinite;
+}
+
+@keyframes gotyMainDownloadArrow {
+  0% { transform: translateY(-8px); opacity: 0; }
+  20%, 65% { opacity: 1; }
+  85% { opacity: 0; }
+  100% { transform: translateY(10px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goty-save-button:is(:hover, :focus-visible):not(:disabled) .download-arrow { animation: none; }
+}
+
 .goty-dialog-actions {
   display: flex;
   gap: 8px;
