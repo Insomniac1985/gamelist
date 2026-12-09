@@ -67,7 +67,7 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
         </div>
         ${olderYear ? `<div class="goty-export-card-meta"><span class="goty-export-release-year">${escape(olderYear)}</span></div>` : ""}
       </article>
-      ${interactive && row.key !== "fun" ? `<button type="button" class="icon-button goty-export-remove" data-remove-category="${escape(row.key)}" data-sound-action="delete" aria-label="Remove ${escape(row.label)} category">×</button>` : ""}
+      ${interactive && row.key !== "fun" ? `<button type="button" class="icon-button goty-export-remove" data-remove-category="${escape(row.key)}" data-sound-action="delete" aria-label="${row.game ? 'Clear ' + escape(row.game.title) + ' from ' + escape(row.label) : 'Remove ' + escape(row.label) + ' category'}">×</button>` : ""}
     </div>`;
   });
   if (interactive && rows.length < 8) cards.push(`<div class="goty-export-item"><button class="goty-export-card goty-export-add-section" type="button" data-add-category aria-label="Add categories"><span aria-hidden="true">+</span><span class="goty-export-add-label">Add category</span></button></div>`);
@@ -103,12 +103,14 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       .goty-export-poster footer{right:62px;max-width:1796px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
       .goty-export-credit{display:grid;gap:6px;min-width:0}
       .goty-export-date{flex:none;white-space:nowrap}
+      .goty-preview-date{position:relative;flex:none}
+      .goty-export-poster footer .goty-preview-count{position:absolute;right:0;bottom:calc(100% + 12px);white-space:nowrap}
       .goty-export-poster footer span{overflow-wrap:anywhere;white-space:normal}
     </style></head><body><div class="goty-export-poster">
       <img class="goty-export-logo" src="${escape(logo)}" alt="">
       <header class="goty-export-head"><h1>My Games of the Year ${escape(year)}</h1></header>
       <main class="goty-export-grid">${cardRows}</main>
-      <footer><div class="goty-export-credit"><span>Created with</span><span>${escape(location.host + "/goty")}</span></div><time class="goty-export-date" datetime="${escape(createdAt.toISOString())}">${escape(createdDate)}</time></footer>
+      <footer><div class="goty-export-credit"><span>Created with</span><span>${escape(location.host + "/goty")}</span></div>${interactive ? `<div class="goty-preview-date"><span class="goty-preview-count">${rows.filter(row => row.game?.title).length} / 8</span>` : ""}<time class="goty-export-date" datetime="${escape(createdAt.toISOString())}">${escape(createdDate)}</time>${interactive ? "</div>" : ""}</footer>
     </div></body></html>`,
   };
 }

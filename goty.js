@@ -98,9 +98,8 @@ $("#localSoundToggle").addEventListener("click", () => { setSessionSoundsEnabled
 
 function render() {
   $("#headingYear").textContent = year;
-  $("#picksHeading").textContent = "Choose yours";
+  $("#picksHeading").textContent = "Choose 'em";
   shareRevision++; cachedShare = null;
-  $("#pickCount").textContent = `${selected().length} / ${MAX_GOTY_CATEGORIES}`;
   $("#download").disabled = downloading || !canShare();
   syncDownloadVisibility();
   $("#status").textContent = "";
@@ -143,9 +142,7 @@ $("#mobilePicks").addEventListener("click", event => {
   if (event.target.closest("[data-add-category]")) { openCategories(); return; }
   const remove = event.target.closest("[data-remove-category]");
   if (remove) {
-    const key = remove.dataset.removeCategory;
-    if (picks()[key]) { delete picks()[key]; save(); render(); }
-    else removeCategory(key);
+    removeCategory(remove.dataset.removeCategory);
     return;
   }
   const pick = event.target.closest("[data-pick]"); if (pick) openPicker(pick.dataset.pick);
@@ -229,6 +226,7 @@ function bindCategoryReordering(node) {
 
 function removeCategory(key) {
   if (key === "fun") return;
+  if (picks()[key]) { delete picks()[key]; save(); render(); return; }
   categoryState.active = categoryState.active.filter(id => id !== key);
   if (key.startsWith("custom-")) { categoryState.custom = categoryState.custom.filter(row => row.key !== key); delete picks()[key]; }
   save(); render(); renderCategoryOptions();
