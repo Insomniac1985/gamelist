@@ -32,6 +32,8 @@ let soundIconsReady = false;
 let heroGames = [];
 let hostDisappointment = null;
 let heroSignature = "";
+let hostSignedIn = false;
+let hostDataReady = false;
 const mobileLayout = matchMedia("(max-width:689px)");
 // Match the main mobile header: hide after leaving the top, reveal at the top.
 const mobileHeader = $(".goty-nav");
@@ -75,6 +77,58 @@ function save() {
   catch { $("#status").textContent = "Device storage is unavailable. You can still download your image."; }
 }
 
+async function hostSessionActive() {
+  try {
+    const response = await fetch("/api/auth", { cache:"no-store", signal:AbortSignal.timeout(5000) });
+    return response.ok && (await response.json()).ok === true;
+  } catch { return false; }
+}
+function renderHostImport() {
+  const button = $("#importHostPicks");
+  button.hidden = !hostSignedIn || !hostDataReady;
+  button.textContent = `Import yours, ${String(site.defaultOwner || "User").trim() || "User"}`;
+}
+hostSessionActive().then(active => { hostSignedIn = active; renderHostImport(); });
+window.addEventListener("storage", event => {
+  if (event.key === "gamelist-editor-signal") hostSessionActive().then(active => { hostSignedIn = active; renderHostImport(); });
+});
+$("#importHostPicks").addEventListener("click", async () => {
+  const button = $("#importHostPicks"), status = $("#hostImportStatus");
+  button.disabled = true; button.setAttribute("aria-busy", "true");
+  status.hidden = true;
+  try {
+    hostSignedIn = await hostSessionActive();
+    if (!hostSignedIn) { renderHostImport(); throw new Error("Sign in to your Gamelist to import your picks."); }
+    const response = await fetch("/api/sync", { cache:"no-store", signal:AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error("Could not load your saved picks. Please try again.");
+    const data = await response.json();
+    if (!data.settings || !Array.isArray(data.games)) throw new Error("Could not load your saved picks. Please try again.");
+    const games = new Map(data.games.filter(game => !game.deletedAt && game.title).map(game => [String(game.id), game]));
+    const hostPicks = data.settings.gameOfTheYear?.[year]?.picks || {};
+    let imported = 0, skipped = 0;
+    for (const [key, id] of Object.entries(hostPicks)) {
+      const game = games.get(String(id));
+      if (!game || !definition(key)) continue;
+      if (!categoryState.active.includes(key)) {
+        if (categoryState.active.length >= MAX_GOTY_CATEGORIES) { skipped++; continue; }
+        categoryState.active.push(key);
+      }
+      picks()[key] = {
+        id: /^\d+$/.test(String(game.igdbId || "")) ? `igdb:${game.igdbId}` : String(game.id),
+        igdbId: game.igdbId, title:game.title, cover:game.cover || "",
+        year:String(game.releaseDate || "").slice(0, 4) || game.year || "", releaseDate:game.releaseDate || "",
+        developer:game.developer || "", publisher:game.publisher || "", genres:game.genres || [], tags:game.tags || [],
+        metadataVersion:game.metadataVersion || 0,
+      };
+      imported++;
+    }
+    if (imported) { save(); render(); }
+    status.textContent = imported ? `Imported ${imported} of your picks.` : `No saved GOTY picks for ${year} were imported.`;
+    if (skipped) status.textContent += ` Make room in your 8 categories to import ${skipped} more.`;
+  } catch (error) { status.textContent = error.message || "Could not import your picks. Please try again."; }
+  finally { status.hidden = false; button.disabled = false; button.removeAttribute("aria-busy"); }
+});
+
 function applyTheme() {
   applySiteTheme({ ...site, defaultOwner: "", customTheme: { ...site.customTheme, gamelistIcon: "assets/branding/Icon.png" } });
   setSoundsDisabled(site.disableSounds === true);
@@ -98,9 +152,8 @@ $("#localSoundToggle").addEventListener("click", () => { setSessionSoundsEnabled
 
 function render() {
   $("#headingYear").textContent = year;
-  $("#picksHeading").textContent = "Choose yours";
+  $("#picksHeading").textContent = "Choose 'em";
   shareRevision++; cachedShare = null;
-  $("#pickCount").textContent = `${selected().length} / ${MAX_GOTY_CATEGORIES}`;
   $("#download").disabled = downloading || !canShare();
   syncDownloadVisibility();
   $("#status").textContent = "";
@@ -143,9 +196,7 @@ $("#mobilePicks").addEventListener("click", event => {
   if (event.target.closest("[data-add-category]")) { openCategories(); return; }
   const remove = event.target.closest("[data-remove-category]");
   if (remove) {
-    const key = remove.dataset.removeCategory;
-    if (picks()[key]) { delete picks()[key]; save(); render(); }
-    else removeCategory(key);
+    removeCategory(remove.dataset.removeCategory);
     return;
   }
   const pick = event.target.closest("[data-pick]"); if (pick) openPicker(pick.dataset.pick);
@@ -191,9 +242,25 @@ function bindCategoryReordering(node) {
     if (!drag || drag.id !== event.pointerId) return;
     if (!drag.active && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
     if (!drag.active) {
+      const bounds = drag.item.getBoundingClientRect();
+      drag.offsetX = drag.x - bounds.left; drag.offsetY = drag.y - bounds.top;
+      drag.ghost = drag.item.cloneNode(true);
+      drag.ghost.removeAttribute("data-category");
+      drag.ghost.classList.add("goty-drag-ghost");
+      drag.ghost.setAttribute("aria-hidden", "true"); drag.ghost.inert = true;
+      drag.ghost.querySelector(".goty-export-remove")?.remove();
+      for (const element of drag.ghost.querySelectorAll("[data-choose],[tabindex]")) {
+        element.removeAttribute("data-choose"); element.removeAttribute("tabindex");
+      }
+      drag.ghost.style.width = `${bounds.width}px`; drag.ghost.style.height = `${bounds.height}px`;
+      doc.body.append(drag.ghost);
+      node.classList.add("is-reordering");
+      drag.item.querySelector(".goty-export-category").focus({ preventScroll:true });
       drag.active = true; drag.item.setPointerCapture(event.pointerId); drag.item.classList.add("is-dragging");
     }
     event.preventDefault();
+    drag.ghost.style.left = `${event.clientX - drag.offsetX}px`;
+    drag.ghost.style.top = `${event.clientY - drag.offsetY}px`;
     clearTargets();
     drag.target = doc.elementFromPoint(event.clientX, event.clientY)?.closest("[data-category]");
     if (drag.target !== drag.item) drag.target?.classList.add("is-drop-target");
@@ -201,6 +268,7 @@ function bindCategoryReordering(node) {
   const endDrag = event => {
     if (!drag || drag.id !== event.pointerId) return;
     const current = drag; drag = null;
+    current.ghost?.remove(); node.classList.remove("is-reordering");
     clearTargets(); current.item.classList.remove("is-dragging");
     if (current.item.hasPointerCapture(event.pointerId)) current.item.releasePointerCapture(event.pointerId);
     if (!current.active) return;
@@ -209,6 +277,15 @@ function bindCategoryReordering(node) {
   };
   doc.addEventListener("pointerup", endDrag);
   doc.addEventListener("pointercancel", endDrag);
+  doc.addEventListener("lostpointercapture", endDrag);
+  doc.addEventListener("keydown", event => {
+    if (event.key === "Escape" && drag?.active) {
+      event.preventDefault(); endDrag({ pointerId:drag.id, type:"pointercancel" });
+    }
+  });
+  doc.defaultView.addEventListener("blur", () => {
+    if (drag) endDrag({ pointerId:drag.id, type:"pointercancel" });
+  });
   for (const item of items) {
     for (const image of item.querySelectorAll("img")) image.draggable = false;
     const heading = item.querySelector(".goty-export-category");
@@ -229,6 +306,7 @@ function bindCategoryReordering(node) {
 
 function removeCategory(key) {
   if (key === "fun") return;
+  if (picks()[key]) { delete picks()[key]; save(); render(); return; }
   categoryState.active = categoryState.active.filter(id => id !== key);
   if (key.startsWith("custom-")) { categoryState.custom = categoryState.custom.filter(row => row.key !== key); delete picks()[key]; }
   save(); render(); renderCategoryOptions();
@@ -474,6 +552,8 @@ fetch("/version.json", { cache: "no-store" }).then(response => response.ok ? res
     if (!data) return;
     if (!data.settings || typeof data.settings !== "object") return;
     site = data.settings;
+    hostDataReady = true;
+    renderHostImport();
     const excludedId = site.gameOfTheYear?.[year]?.picks?.disappointment;
     hostDisappointment = (data.games || []).find(game => String(game.id) === String(excludedId)) || null;
     applyTheme();
