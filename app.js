@@ -12317,9 +12317,9 @@ async function toggleEditMode() {
     state.canEdit = false;
     sessionStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(`${SESSION_KEY}:password`);
-    fetch("/api/auth", { method: "DELETE" }).catch(() => {});
-    localStorage.setItem("gamelist-editor-signal", String(Date.now()));
     render();
+    await fetch("/api/auth", { method: "DELETE" }).catch(() => {});
+    localStorage.setItem("gamelist-editor-signal", String(Date.now()));
     return;
   }
   await ensureEditMode();
