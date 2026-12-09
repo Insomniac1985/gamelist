@@ -18,7 +18,7 @@ async function open({ loggedIn = true, saved = seed, width = 1440 } = {}) {
   const page = await context.newPage();
   const state = { loggedIn, syncError:false, host:structuredClone(host), requests:[], errors:[] };
   page.on("pageerror", error => state.errors.push(error.message));
-  await page.addInitScript(({ key, saved }) => { localStorage.setItem(key, JSON.stringify(saved)); sessionStorage.setItem("gamelist-editor", "true"); }, { key:storageKey, saved });
+  await page.addInitScript(({ key, saved }) => { if (window.top !== window) return; localStorage.setItem(key, JSON.stringify(saved)); sessionStorage.setItem("gamelist-editor", "true"); }, { key:storageKey, saved });
   await page.route("**/api/**", async route => {
     const url = new URL(route.request().url());
     state.requests.push({ method:route.request().method(), path:url.pathname });
@@ -62,9 +62,66 @@ try {
     await context.close();
   }
   {
+    const { context, page, state } = await open();
+    state.host.settings.gameOfTheYear[2026].picks = { anticipated:"host-surprise" };
+    await page.locator("#importHostPicks").click();
+    await page.locator("#hostImportStatus").filter({ hasText:"Imported 1 of your picks." }).waitFor();
+    const saved = await readSaved(page);
+    assert.equal(saved.years[2026]["award-anticipated"].title, "Host surprise", "Regular GOTY Most Anticipated maps to the landing category");
+    assert.ok(saved.categoryStates[2026].active.includes("award-anticipated"));
+    assert.equal(saved.years[2026].anticipated, undefined);
+    await context.close();
+  }
+  {
     const { context, page } = await open({ loggedIn:false });
     assert.equal(await page.locator("#importHostPicks").isVisible(), false, "A stale local login flag cannot show import");
     assert.deepEqual((await readSaved(page)).years, seed.years);
+    await context.close();
+  }
+  {
+    const { context, page, state } = await open();
+    const main = await context.newPage();
+    let releaseLogout;
+    const logoutGate = new Promise(resolve => { releaseLogout = resolve; });
+    await page.evaluate(() => {
+      window.logoutSignals = 0;
+      window.addEventListener("storage", event => {
+        if (event.key === "gamelist-editor-signal") window.logoutSignals++;
+        if (event.key === "gamelist-test-logout-barrier") window.logoutBarrier = true;
+      });
+    });
+    await main.route("**/app.js", async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body:(await response.text()) + "\nwindow.logoutForTest = toggleEditMode; window.canEditForTest = () => state.canEdit;" });
+    });
+    await main.route("**/api/**", async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/auth" && route.request().method() === "DELETE") {
+        await logoutGate; state.loggedIn = false;
+        return route.fulfill({ json:{ ok:true } });
+      }
+      if (path === "/api/auth") return route.fulfill({ json:{ ok:state.loggedIn } });
+      if (path === "/api/sync") return route.fulfill({ json:state.host });
+      return route.fulfill({ json:{ games:[], achievements:[], trophies:[], needsSetup:true } });
+    });
+    await main.goto(origin + "/", { waitUntil:"domcontentloaded" });
+    await main.waitForFunction(() => window.canEditForTest?.());
+    const logoutStarted = main.waitForRequest(request => new URL(request.url()).pathname === "/api/auth" && request.method() === "DELETE");
+    await main.evaluate(() => { void window.logoutForTest(); });
+    await logoutStarted;
+    await main.evaluate(() => localStorage.setItem("gamelist-test-logout-barrier", "1"));
+    await page.waitForFunction(() => window.logoutBarrier);
+    assert.equal(await page.evaluate(() => window.logoutSignals), 0, "Main-page logout waits for the server before notifying other tabs");
+    releaseLogout();
+    await page.locator("#importHostPicks").waitFor({ state:"hidden" });
+    assert.deepEqual((await readSaved(page)).years, seed.years, "Logout hides import without changing picks");
+    await context.close();
+  }
+  for (const event of ["focus", "pageshow"]) {
+    const { context, page, state } = await open();
+    state.loggedIn = false;
+    await page.evaluate(type => window.dispatchEvent(type === "pageshow" ? new PageTransitionEvent(type, { persisted:true }) : new Event(type)), event);
+    await page.locator("#importHostPicks").waitFor({ state:"hidden" });
     await context.close();
   }
   {

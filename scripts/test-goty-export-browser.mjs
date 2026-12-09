@@ -36,9 +36,9 @@ const server = http.createServer(async (req, res) => {
     if (!file.startsWith(root)) { res.writeHead(403); res.end(); return; }
     let body = await readFile(file);
     if (path.basename(file) === 'app.js') body = Buffer.from(body.toString() + `
-window.gotyExportTest = (rows, games, mode) => {
+window.gotyExportTest = (rows, games, mode, color) => {
   state.games = games;
-  const theme = {...normalizeThemeSettings(state.settings), mode};
+  const theme = {...normalizeThemeSettings(state.settings), mode, ...(color?{mainColor:color,mainColorReset:false}:{})};
   return gameOfTheYearExportMarkup({owner:'Tester', year:'2026', rows, statsGames:games, theme, logo:'', background:''});
 };`);
     res.writeHead(200, {'Content-Type':mime[path.extname(file).toLowerCase()] || 'application/octet-stream'});
@@ -93,5 +93,12 @@ try {
    if(count>=5 && mode==='dark' && process.env.GOTY_SCREENSHOT_DIR) await page.locator('#goty-test .goty-export-poster').screenshot({path:path.join(process.env.GOTY_SCREENSHOT_DIR,`goty-${count}.png`)});
   }
  }
- console.log('GOTY export: 1-7 picks in both themes; complete platform labels, table ordering, seven-pick left alignment and six-pick vertical centering passed.');
+ for(const mode of ['dark','light']){
+  for(const color of ['#ff0039','#00a5b5']){
+   const markup=await page.evaluate(({games,mode,color})=>window.gotyExportTest([],games,mode,color),{games,mode,color});
+   await page.evaluate(markup=>{document.querySelector('#goty-color-test')?.remove();const host=document.createElement('div');host.id='goty-color-test';host.innerHTML=markup;document.body.append(host);},markup);
+   assert.equal(await page.locator('#goty-color-test .goty-export-total-kpi strong').evaluate(el=>getComputedStyle(el).color),mode==='light'?'rgb(21, 25, 37)':'rgb(246, 247, 251)','Games played retains neutral text with any custom color');
+  }
+ }
+ console.log('GOTY export: 1-7 picks in both themes; complete platform labels, table ordering, seven-pick left alignment, six-pick vertical centering and neutral Games played colors passed.');
 } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}

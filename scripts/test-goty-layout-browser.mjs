@@ -37,7 +37,7 @@ const server = http.createServer(async (req, res) => {
     let body = await readFile(file);
     if (path.basename(file) === 'app.js') body = Buffer.from(body.toString() + `
 window.gotyLayoutTest = count => {
- const games=GAME_OF_YEAR_CATEGORIES.map(([key],i)=>({id:'goty-'+i,title:'Game '+i,platform:'PS5',section:'backlog',completedAt:'2026-06-01',releaseDate:'2026-01-01',genres:[],tags:key==='indie'?['Indie']:[],multiplayer:key==='multiplayer',owners:['Tester']}));
+ const games=GAME_OF_YEAR_CATEGORIES.map(([key],i)=>({id:'goty-'+i,title:'Game '+i,platform:'PS5',section:key==='anticipated'?'upcoming':'backlog',completedAt:key==='anticipated'?'':'2026-06-01',releaseDate:'2026-01-01',genres:[],tags:key==='indie'?['Indie']:[],multiplayer:key==='multiplayer',owners:['Tester']}));
  state.games=games;state.gotyYear='2026';state.settings.gotyAlwaysShow=true;
  state.settings.gameOfTheYear={'2026':{picks:Object.fromEntries(GAME_OF_YEAR_CATEGORIES.slice(0,count).map(([key],i)=>[key,games[i].id]))}};
  gameOfTheYearYears=()=>['2026'];renderGameOfTheYear();

@@ -34,6 +34,7 @@ let hostDisappointment = null;
 let heroSignature = "";
 let hostSignedIn = false;
 let hostDataReady = false;
+let hostSessionRevision = 0;
 const mobileLayout = matchMedia("(max-width:689px)");
 // Match the main mobile header: hide after leaving the top, reveal at the top.
 const mobileHeader = $(".goty-nav");
@@ -88,17 +89,26 @@ function renderHostImport() {
   button.hidden = !hostSignedIn || !hostDataReady;
   button.textContent = `Import yours, ${String(site.defaultOwner || "User").trim() || "User"}`;
 }
-hostSessionActive().then(active => { hostSignedIn = active; renderHostImport(); });
+async function refreshHostSession() {
+  const revision = ++hostSessionRevision;
+  const active = await hostSessionActive();
+  if (revision !== hostSessionRevision) return false;
+  hostSignedIn = active; renderHostImport();
+  return active;
+}
+refreshHostSession();
 window.addEventListener("storage", event => {
-  if (event.key === "gamelist-editor-signal") hostSessionActive().then(active => { hostSignedIn = active; renderHostImport(); });
+  if (event.key === "gamelist-editor-signal") refreshHostSession();
 });
+window.addEventListener("focus", refreshHostSession);
+window.addEventListener("pageshow", event => { if (event.persisted) refreshHostSession(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshHostSession(); });
 $("#importHostPicks").addEventListener("click", async () => {
   const button = $("#importHostPicks"), status = $("#hostImportStatus");
   button.disabled = true; button.setAttribute("aria-busy", "true");
   status.hidden = true;
   try {
-    hostSignedIn = await hostSessionActive();
-    if (!hostSignedIn) { renderHostImport(); throw new Error("Sign in to your Gamelist to import your picks."); }
+    if (!await refreshHostSession()) throw new Error("Sign in to your Gamelist to import your picks.");
     const response = await fetch("/api/sync", { cache:"no-store", signal:AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error("Could not load your saved picks. Please try again.");
     const data = await response.json();
@@ -106,7 +116,8 @@ $("#importHostPicks").addEventListener("click", async () => {
     const games = new Map(data.games.filter(game => !game.deletedAt && game.title).map(game => [String(game.id), game]));
     const hostPicks = data.settings.gameOfTheYear?.[year]?.picks || {};
     let imported = 0, skipped = 0;
-    for (const [key, id] of Object.entries(hostPicks)) {
+    for (const [hostKey, id] of Object.entries(hostPicks)) {
+      const key = hostKey === "anticipated" ? "award-anticipated" : hostKey;
       const game = games.get(String(id));
       if (!game || !definition(key)) continue;
       if (!categoryState.active.includes(key)) {
@@ -529,7 +540,7 @@ $("#download").addEventListener("click", async () => {
     const { blob, missing } = await prepareShareImage();
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a"); link.href = url; link.download = `my-games-of-the-year-${year}.png`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-    $("#status").textContent = missing ? "Your picks have been downloaded. Some artwork was unavailable and uses a placeholder." : "Your picks have been downloaded.";
+    $("#status").textContent = missing ? "Some artwork was unavailable and uses a placeholder." : "";
   } catch (error) { $("#status").textContent = error.message || "Could not prepare your picks. Please try again."; }
   finally { downloading = false; button.disabled = !canShare(); button.removeAttribute("aria-busy"); button.querySelector("span").textContent = "Share your picks"; }
 });

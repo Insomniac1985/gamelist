@@ -133,9 +133,6 @@ export function gameOfTheYearExportCss({ theme, main, accent, gradient, bg, glow
       color: ${text};
       font: 900 40px/1 ${bodyFont};
     }
-    .goty-export-total-kpi strong {
-      color: ${main};
-    }
     .goty-export-completed-kpi strong,
     .goty-export-completed-kpi .trophy-icon {
       color: #ffe985;
