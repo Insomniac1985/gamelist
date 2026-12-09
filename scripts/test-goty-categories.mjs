@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { normalizeCategoryState, activeCategories, categoryChoices } from "../goty-category-state.js";
-import { ALL_GOTY_CATEGORIES } from "../goty-data.js";
+import { ALL_GOTY_CATEGORIES, GOTY_AWARD_CATEGORIES, AWARD_NOMINEES } from "../goty-data.js";
 import { publicGotyPoster } from "../goty-poster.js";
 const initial = normalizeCategoryState();
 assert.equal(initial.active[0], "fun"); assert.equal(initial.active.length, 6);
@@ -23,5 +23,13 @@ const choices = categoryChoices(initial).map(([key]) => key);
 assert.ok(duplicates.every(key => !choices.includes(key)), "Duplicate Game Awards categories are hidden from the picker");
 assert.ok(["singleplayer", "indie", "soundtrack", "multiplayer", "award-direction"].every(key => choices.includes(key)), "Default and distinct awards stay available");
 assert.equal(activeCategories(normalizeCategoryState({ active:["fun", "award-multiplayer"] })).length, 2, "Previously selected categories remain intact");
+for (const [key] of GOTY_AWARD_CATEGORIES) {
+  const nominees = AWARD_NOMINEES[2026][key];
+  assert.ok(nominees.length >= 5, `${key} has its complete nominee list`);
+  assert.equal(new Set(nominees).size, nominees.length, `${key} has no duplicate titles`);
+}
+assert.equal(AWARD_NOMINEES[2026].soundtrack.length, 5);
+assert.equal(AWARD_NOMINEES[2026]["award-impact"].length, 6);
+assert.equal(AWARD_NOMINEES[2026]["award-adventure"].length, 6);
 await assert.rejects(publicGotyPoster({ rows: Array.from({ length: 9 }, () => ({})) }), /up to 8 categories/);
 console.log("GOTY categories: pinned Most fun, eight-section limit, three-custom limit, invalid storage, duplicate titles and catalog integrity passed.");

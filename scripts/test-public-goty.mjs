@@ -5,11 +5,12 @@ import worker from "../worker.js";
 const originalFetch = globalThis.fetch;
 const calls = [];
 let fail = false;
+let upstreamGames = null;
 globalThis.fetch = async (url, options) => {
   calls.push({ url: String(url), ...options });
   if (String(url).includes("oauth2/token")) return Response.json({ access_token: "test-token", expires_in: 3600 });
   if (fail) return new Response("Unavailable", { status: 503 });
-  return Response.json([
+  return Response.json(upstreamGames || [
     { id: 2, name: "Big Walk", first_release_date: 915148800 },
     { id: 1, name: "Big Walk", cover: { image_id: "test" }, first_release_date: 1767225600, url: "https://www.igdb.com/games/big-walk", genres: [{ name: "Adventure" }], themes: [{ name: "Fantasy" }], involved_companies: [{ company: { name: "Example Studio" }, developer: true }, { company: { name: "Example Publisher" }, publisher: true }] },
   ]);
@@ -35,7 +36,9 @@ try {
   assert.equal(nominations.results[0].publisher, "Example Publisher");
   assert.deepEqual(nominations.results[0].genres, ["Adventure"]);
   assert.deepEqual(nominations.results[0].tags, ["Fantasy"]);
-  assert.match(calls.at(-1).body, /where name = \(/);
+  assert.match(calls.at(-1).body, /where version_parent = null &/);
+  assert.match(calls.at(-1).body, /alternative_names.name ~/);
+  assert.match(calls.at(-1).body, /limit 500/);
   assert.match(calls.at(-1).body, /Mina the Hollower/);
   await get("year=2026&category=fun");
   assert.match(calls.at(-1).body, /The Legend of Zelda: Ocarina of Time/);
@@ -47,6 +50,28 @@ try {
   const searched = await (await get("year=2026&q=Big%20Walk")).json();
   assert.equal(searched.results.length, 1);
   assert.equal(searched.results[0].year, 2026, "Manual searches also prefer the 2026 release for duplicate names");
+  for (const [category, title, oldYear] of [["award-mobile", "Where Winds Meet", 2025], ["award-ongoing", "Fortnite", 2017], ["award-fighting", "2XKO", 2025], ["award-esports", "Counter-Strike 2", 2023]]) {
+    upstreamGames = [
+      { id: 100, name:title, first_release_date:Date.UTC(2026,0,1)/1000 },
+      { id: 101, name:title, first_release_date:Date.UTC(oldYear,0,1)/1000, cover:{image_id:"original"} },
+    ];
+    for (const q of ["", title]) {
+      const result = await (await get(new URLSearchParams({year:"2026", category, q}))).json();
+      assert.equal(result.results.length, 1);
+      assert.equal(result.results[0].year, oldYear, `${category} preserves the original release in suggestions and searches`);
+      assert.ok(!/first_release_date\s*[<>=]/.test(calls.at(-1).body), "Release year never excludes older games");
+    }
+  }
+  upstreamGames = [
+    {id:201,name:"Where Winds Meet",first_release_date:Date.UTC(2025,0,1)/1000},
+    {id:202,name:"Pokemon Champions",first_release_date:Date.UTC(2026,0,1)/1000},
+    {id:203,name:"Neverness to Everness",first_release_date:Date.UTC(2026,0,1)/1000},
+    {id:204,name:"Monster Hunter Outlanders",first_release_date:Date.UTC(2026,0,1)/1000},
+    {id:205,name:"Arknights: Endfield",first_release_date:Date.UTC(2026,0,1)/1000},
+  ];
+  const mobile = await (await get("year=2026&category=award-mobile")).json();
+  assert.deepEqual(mobile.results.map(game=>game.id), ["igdb:205","igdb:204","igdb:203","igdb:202","igdb:201"], "All mobile nominees retain ballot order, including accented name variants");
+  upstreamGames = null;
   await get("q=" + encodeURIComponent('test"; limit 500; \\'));
   assert.ok(calls.at(-1).body.includes('search "test\\"; limit 500; \\\\";'));
   assert.equal(calls.filter(call => call.url.includes("oauth2/token")).length, 1, "Token reused across searches");

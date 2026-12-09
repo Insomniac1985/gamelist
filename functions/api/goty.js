@@ -1,5 +1,5 @@
 import { igdbCredentials } from "./igdb-account.js";
-import { AWARD_NOMINEES, ALL_GOTY_CATEGORIES } from "../../goty-data.js";
+import { AWARD_NOMINEES, ALL_GOTY_CATEGORIES, AWARD_CATEGORIES_ANY_RELEASE_YEAR } from "../../goty-data.js";
 
 let tokenCache;
 let tokenPending;
@@ -17,7 +17,7 @@ export async function onRequestGet({ request, env = {} }) {
   if (!query && !nominees.length) return json({ results: [], source: "", awardCategory: "" });
   if (query && query.length < 2) return json({ results: [] });
   const cache = globalThis.caches?.default;
-  const cacheKey = new Request(url.origin + "/api/goty?" + new URLSearchParams({ year, category, q: query.toLowerCase(), v: "4" }));
+  const cacheKey = new Request(url.origin + "/api/goty?" + new URLSearchParams({ year, category, q: query.toLowerCase(), v: "5" }));
   const cached = await cache?.match(cacheKey);
   if (cached) return cached;
   try {
@@ -25,9 +25,11 @@ export async function onRequestGet({ request, env = {} }) {
     if (!credentials) return json({ error: "Game search is temporarily unavailable. The site owner needs to connect IGDB." }, 503);
     const token = await accessToken(credentials);
     const escape = value => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]/g, " ");
-    const body = `fields name,cover.image_id,first_release_date,url,genres.name,themes.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher; ${query
+    const names = [...new Set(nominees.flatMap(nomineeNameVariants))];
+    const nomineeFilter = names.map(name => `(name ~ "${escape(name)}" | alternative_names.name ~ "${escape(name)}")`).join(" | ");
+    const body = `fields name,alternative_names.name,cover.image_id,first_release_date,url,genres.name,themes.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher; ${query
       ? `search "${escape(query)}"; where version_parent = null;`
-      : `where name = (${nominees.map(name => `"${escape(name)}"`).join(",")});`} limit 20;`;
+      : `where version_parent = null & (${nomineeFilter});`} limit ${query ? 20 : 500};`;
     const response = await fetch("https://api.igdb.com/v4/games", {
       method: "POST", signal: AbortSignal.timeout(12000),
       headers: { "Client-ID": credentials.clientId, Authorization: `Bearer ${token}`, "Content-Type": "text/plain" }, body,
@@ -48,17 +50,24 @@ export async function onRequestGet({ request, env = {} }) {
       tags: (game.themes || []).map(theme => theme.name).filter(Boolean),
       metadataVersion: 1,
     }));
-    // Apply the same year preference to suggestions and manual searches while
-    // preserving IGDB's title order for distinct games.
+    // Release year is a tie-breaker, never a filter: older nominees stay eligible.
+    const anyReleaseYear = AWARD_CATEGORIES_ANY_RELEASE_YEAR.includes(category);
+    const rank = game => game.year ? (anyReleaseYear ? Number(game.year) : Math.abs(Number(game.year) - Number(year))) : Infinity;
+    const originals = new Map(games.map(game => [`igdb:${game.id}`, game]));
+    const nomineeOrder = game => {
+      const record = originals.get(game.id);
+      const names = [game.title, ...(record?.alternative_names || []).map(alias => alias.name)].map(nomineeNameKey);
+      const index = nominees.findIndex(name => names.includes(nomineeNameKey(name)));
+      return index < 0 ? Infinity : index;
+    };
     const byName = new Map();
     for (const game of results) {
-      const name = game.title.trim().toLowerCase();
+      const name = nomineeNameKey(game.title);
       const previous = byName.get(name);
-      const distance = item => Math.abs(Number(item.year || 0) - Number(year));
-      if (!previous || distance(game) < distance(previous)) byName.set(name, game);
+      if (!previous || rank(game) < rank(previous) || (rank(game) === rank(previous) && !previous.cover && game.cover)) byName.set(name, game);
     }
     results = [...byName.values()];
-    if (!query) results.sort((a, b) => nominees.indexOf(a.title) - nominees.indexOf(b.title));
+    if (!query) results.sort((a, b) => nomineeOrder(a) - nomineeOrder(b));
     const result = json({ results, source: query ? "" : AWARD_NOMINEES[year]?.source || "", awardCategory: query ? "" : definition[2] });
     result.headers.set("Cache-Control", "public, max-age=3600, s-maxage=21600");
     await cache?.put(cacheKey, result.clone());
@@ -66,6 +75,15 @@ export async function onRequestGet({ request, env = {} }) {
   } catch {
     return json({ error: "Could not reach IGDB. Please try again.", results: [] }, 502);
   }
+}
+
+function nomineeNameKey(name) {
+  return String(name || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function nomineeNameVariants(name) {
+  const straight = name.replace(/[’‘]/g, "'").replace(/[“”]/g, '"');
+  return [name, straight, straight.normalize("NFKD").replace(/\p{M}/gu, ""), straight.replace(/:/g, "")];
 }
 
 async function accessToken(credentials) {

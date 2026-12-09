@@ -327,7 +327,7 @@ async function loadResults(query) {
   const awardCategory = definition(activeCategory)?.[2];
   if (!query && (!award || !awardCategory || !award[activeCategory]?.length)) { $("#searchStatus").textContent = awardCategory ? "No nominee suggestions are available for this year. Search for your own pick." : ""; return; }
   if (query && query.length < 2) { $("#searchStatus").textContent = "Type at least two characters."; return; }
-  $("#searchStatus").textContent = "Finding games…";
+  $("#searchStatus").textContent = "Fetching games…";
   try {
     const response = await fetch("/api/goty?" + new URLSearchParams({ year, category: activeCategory.startsWith("custom-") ? "custom" : activeCategory, q: query }), { signal: searchController.signal });
     const data = await response.json();
