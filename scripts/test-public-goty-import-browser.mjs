@@ -18,7 +18,7 @@ async function open({ loggedIn = true, saved = seed, width = 1440 } = {}) {
   const page = await context.newPage();
   const state = { loggedIn, syncError:false, host:structuredClone(host), requests:[], errors:[] };
   page.on("pageerror", error => state.errors.push(error.message));
-  await page.addInitScript(({ key, saved }) => { localStorage.setItem(key, JSON.stringify(saved)); sessionStorage.setItem("gamelist-editor", "true"); }, { key:storageKey, saved });
+  await page.addInitScript(({ key, saved }) => { if (window.top !== window) return; localStorage.setItem(key, JSON.stringify(saved)); sessionStorage.setItem("gamelist-editor", "true"); }, { key:storageKey, saved });
   await page.route("**/api/**", async route => {
     const url = new URL(route.request().url());
     state.requests.push({ method:route.request().method(), path:url.pathname });
@@ -59,6 +59,17 @@ try {
       await page.frameLocator("#pickingPoster").getByRole("heading", { name:"My latest host GOTY", exact:true }).waitFor();
     } else assert.equal(await page.locator('#mobilePicks [data-pick="fun"] .goty-pick-title').textContent(), "My latest host GOTY");
     assert.deepEqual(state.errors, []);
+    await context.close();
+  }
+  {
+    const { context, page, state } = await open();
+    state.host.settings.gameOfTheYear[2026].picks = { anticipated:"host-surprise" };
+    await page.locator("#importHostPicks").click();
+    await page.locator("#hostImportStatus").filter({ hasText:"Imported 1 of your picks." }).waitFor();
+    const saved = await readSaved(page);
+    assert.equal(saved.years[2026]["award-anticipated"].title, "Host surprise", "Regular GOTY Most Anticipated maps to the landing category");
+    assert.ok(saved.categoryStates[2026].active.includes("award-anticipated"));
+    assert.equal(saved.years[2026].anticipated, undefined);
     await context.close();
   }
   {

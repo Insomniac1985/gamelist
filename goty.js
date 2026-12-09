@@ -116,7 +116,8 @@ $("#importHostPicks").addEventListener("click", async () => {
     const games = new Map(data.games.filter(game => !game.deletedAt && game.title).map(game => [String(game.id), game]));
     const hostPicks = data.settings.gameOfTheYear?.[year]?.picks || {};
     let imported = 0, skipped = 0;
-    for (const [key, id] of Object.entries(hostPicks)) {
+    for (const [hostKey, id] of Object.entries(hostPicks)) {
+      const key = hostKey === "anticipated" ? "award-anticipated" : hostKey;
       const game = games.get(String(id));
       if (!game || !definition(key)) continue;
       if (!categoryState.active.includes(key)) {

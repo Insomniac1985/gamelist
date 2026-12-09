@@ -315,6 +315,10 @@ During December and January, Gamelist let's you pickyour yearly **Games of the y
 
 The export follows your active theme styling.
 
+The regular GOTY picker includes an optional **Most Anticipated** category using your Radar games, with preorders shown first under every picker sort order. It replaces Biggest Disappointment. The other categories use games you played, and yearly played statistics keep their existing scope.
+
+Use **Make your own** beside the year selector to open the public `/goty` image maker. The exported **Games played** total retains its normal text color with custom themes.
+
 If you have a Twitch username set in Settings, the poster footer can include your Twitch channel link alongside the site link.
 
 GOTY exports can have a theme for each year. `gotyYearThemes` is an array of `{ year, accentColor, backgroundImage }` entries, with defaults in `goty-theme.js`. The 2026 theme uses `#f2a366` and `assets/goty-backgrounds/goty-2026.png` for its poster background, heading/category colors and logo tint. Yearly backgrounds are slightly darkened in both the normal and public GOTY images. Only an exact year match applies; years without an entry use the regular theme. January 1–14 still belongs to the previous GOTY year. Enable **Force default GOTY theme**, beside **Always show Game of the year** in Settings, to use your regular theme for every year.
