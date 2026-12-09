@@ -1034,6 +1034,7 @@ html.theme-font-mata {
   .goty-year-actions { display: contents; }
   .goty-edit-actions { order: 0; }
   .goty-year-select { order: 1; }
+  .goty-head-actions .goty-year-select { flex:none; }
   .goty-make-own-button { order: 2; }
 }
 

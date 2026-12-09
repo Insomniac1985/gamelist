@@ -550,6 +550,15 @@ async function showBallotReview() {
   } catch (error) { $("#ballotStatus").textContent = error.message || "Could not prepare your grid. Close it and choose Select now to try again."; }
 }
 $("#closeBallotReview").addEventListener("click", () => $("#ballotReview").close());
+$("#pickAgain").addEventListener("click", () => {
+  ballotPreviewGeneration++;
+  ballotYears[year] = {};
+  saveBallot();
+  $("#ballotReview").close();
+  ballotReturnToReview = false;
+  ballotIndex = 0;
+  openPicker(OFFICIAL_GOTY_CATEGORIES[0][0]);
+});
 $("#exportBallot").addEventListener("click", async () => {
   const button = $("#exportBallot"); button.disabled = true; button.setAttribute("aria-busy", "true");
   const poster = $("#ballotPoster").contentDocument?.querySelector(".goty-export-poster");

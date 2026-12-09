@@ -130,7 +130,7 @@ export async function publicGotyPoster({ year, rows, settings, coverUrl, interac
       html,body{width:3000px;height:2400px}
       .goty-export-poster{width:3000px;height:2400px;padding:80px}
       .goty-export-head{min-height:180px}
-      .goty-export-head h1{left:200px;top:80px;width:2720px}
+      .goty-export-head h1{left:200px;top:80px;width:2720px;font-size:${theme.accentFont === "mata" ? 55 : theme.accentFont === "michroma" ? 76 : 100}px}
       .goty-export-logo{left:80px;top:80px}
       .goty-export-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:26px;width:2840px;height:1940px}
       .goty-export-item{width:100%;height:100%;grid-template-rows:64px minmax(0,1fr);gap:8px;min-width:0}

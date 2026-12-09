@@ -61,12 +61,12 @@ try {
   await page.route("**/*", route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
   const load = async () => { await page.goto(origin, { waitUntil:"domcontentloaded" }); await page.waitForFunction(() => window.anticipatedTest && !document.documentElement.classList.contains("theme-booting")); await page.locator("#gotyEditButton").waitFor({ state:"visible" }); };
   await load();
-  assert.equal(await page.getByRole("link", { name:"Make your GOTYs", exact:true }).getAttribute("href"), "/goty");
+  assert.equal(await page.getByRole("link", { name:"Select your GOTYs", exact:true }).getAttribute("href"), "/goty");
   const yearBox = await page.locator(".goty-year-select").boundingBox(), ownBox = await page.locator(".goty-make-own-button").boundingBox();
-  assert.ok(ownBox.x + ownBox.width <= yearBox.x && Math.abs(ownBox.y - yearBox.y) < 3, "Make your GOTYs sits before the year on desktop");
+  assert.ok(ownBox.x + ownBox.width <= yearBox.x && Math.abs(ownBox.y - yearBox.y) < 3, "Select your GOTYs sits before the year on desktop");
   const desktopEdit = await page.locator("#gotyEditButton").boundingBox(), desktopDownload = await page.locator("#gotySaveButton").boundingBox();
-  assert.equal(ownBox.height, desktopEdit.height, "Make your GOTYs matches the edit button height");
-  assert.equal(ownBox.height, desktopDownload.height, "Make your GOTYs matches the download button height");
+  assert.equal(ownBox.height, desktopEdit.height, "Select your GOTYs matches the edit button height");
+  assert.equal(ownBox.height, desktopDownload.height, "Select your GOTYs matches the download button height");
   assert.equal(await page.locator(".goty-make-own-button").evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 0, 57)", "The button uses the site's main color");
   const initial = await page.evaluate(() => window.anticipatedTest.state());
   assert.deepEqual(initial.played.sort(), played.map(game => game.id).sort(), "Radar games do not enter played-game categories");
@@ -108,12 +108,14 @@ try {
   await page.locator('#gotyGrid .goty-card[data-id="preorder-z"]').waitFor();
   for (const width of [320, 390, 689]) {
     await page.setViewportSize({ width, height:1000 });
-    assert.equal(await page.getByRole("link", { name:"Make your GOTYs", exact:true }).isVisible(), true);
+    assert.equal(await page.getByRole("link", { name:"Select your GOTYs", exact:true }).isVisible(), true);
     const mobileLink = await page.locator(".goty-make-own-button").boundingBox(), mobileYear = await page.locator(".goty-year-select").boundingBox();
     const edit = await page.locator("#gotyEditButton").boundingBox(), download = await page.locator("#gotySaveButton").boundingBox();
     assert.ok(mobileLink.x >= 0 && mobileLink.x + mobileLink.width <= width, "The new link fits the mobile viewport");
     assert.ok(Math.abs(edit.y - download.y) < 1 && mobileYear.y >= edit.y + edit.height && mobileLink.y >= mobileYear.y + mobileYear.height, `Three mobile rows at ${width}px: ${JSON.stringify({edit,download,mobileYear,mobileLink})}`);
     assert.equal(mobileLink.height, edit.height); assert.equal(mobileLink.height, download.height);
+    const dropdown = await page.locator(".goty-year-select .platform-logo-button").boundingBox();
+    assert.ok(mobileLink.y - dropdown.y - dropdown.height <= 8, `The button sits directly below the dropdown at ${width}px`);
   }
   await page.setViewportSize({ width:390, height:1000 });
   await page.locator("#gotyEditButton").click();

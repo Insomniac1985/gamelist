@@ -76,6 +76,18 @@ try {
   }
   await page.locator("#ballotReview").waitFor({ state:"visible" });
   await page.waitForFunction(() => !document.querySelector("#exportBallot").disabled);
+  assert.equal(await page.locator("#ballotReview h2").first().evaluate(el => getComputedStyle(el).color), "rgb(0, 92, 255)", "The results title uses the site's main color");
+  const reviewContent = page.locator("#ballotReview .goty-search-content");
+  assert.ok(await reviewContent.evaluate(el => el.scrollHeight > el.clientHeight), "The full desktop grid has a scrollable review surface");
+  await reviewContent.hover({ position:{ x:20, y:100 } });
+  await page.mouse.wheel(0, 2000);
+  await page.waitForFunction(() => document.querySelector("#ballotReview .goty-search-content").scrollTop > 0);
+  assert.ok(await reviewContent.evaluate(el => {
+    el.scrollTop = el.scrollHeight;
+    const preview = el.querySelector("#ballotPreviewViewport").getBoundingClientRect();
+    return preview.bottom <= el.getBoundingClientRect().bottom;
+  }), "Scrolling reaches the complete preview including its bottom edge");
+  await reviewContent.evaluate(el => { el.scrollTop = 0; });
   const preview = page.frameLocator("#ballotPoster");
   const geometry = await preview.locator(".goty-export-poster").evaluate(poster => {
     const rect=poster.getBoundingClientRect(), items=[...poster.querySelectorAll("[data-ballot-key]")];
@@ -114,13 +126,17 @@ try {
   assert.equal(await preview.locator("[data-ballot-key]").count(), 24);
   const mobileViewport = await page.locator("#ballotPreviewViewport").boundingBox();
   assert.ok(mobileViewport.x >= 0 && mobileViewport.x + mobileViewport.width <= 390, "The grid preview fits mobile");
-  await page.locator("#closeBallotReview").click();
-  await page.evaluate(key => localStorage.removeItem(key), ballotKey); await load(); await page.locator("#doAll").click();
+  await page.locator("#pickAgain").click();
+  const restarted = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), ballotKey);
+  assert.deepEqual(restarted.years[2026], {}, "Pick again clears the current ballot");
+  assert.equal(restarted.years[2025].fun.id, "prior-year", "Pick again preserves other years");
+  assert.equal(await page.locator("#ballotReview").evaluate(el => el.open), false);
+  assert.equal(await page.locator("#pickerTitle").textContent(), OFFICIAL_GOTY_CATEGORIES[0][1]);
   assert.equal(await page.locator("#ballotProgress").textContent(), "Category 1 of 24");
   await page.locator("#results .goty-result").filter({ hasText:game(0).title }).click();
   assert.equal(await page.locator("#ballotProgress").textContent(), "Category 2 of 24", "Mobile advances one category at a time");
   assert.equal(await page.evaluate(key => localStorage.getItem(key), normalKey), regularBefore);
   assert.equal(nomineeRequests.length, 24, "Category changes, backtracking and repeated visits reuse the stored nominees");
   assert.deepEqual(errors, []);
-  console.log("Do all GOTY: official 24-category order, every selection, search, back/resume, grid editing, 6x4 geometry, real 3000px PNG, mobile, logo/color/credit placement and regular-pick preservation passed.");
+  console.log("Full GOTY ballot: 24-category order, selections, search, resume, editing, scrollable main-color review, Pick again, 6x4 PNG, mobile and saved-pick preservation passed.");
 } finally { await browser.close(); server.kill(); }
