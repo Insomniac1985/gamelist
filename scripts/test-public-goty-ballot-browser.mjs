@@ -82,10 +82,15 @@ try {
   await page.emulateMedia({ reducedMotion:"reduce" });
   assert.equal(await page.locator("#exportBallot .download-arrow").evaluate(el => getComputedStyle(el).animationName), "none");
   await page.emulateMedia({ reducedMotion:"no-preference" });
-  assert.equal(await page.locator("#ballotReview h2").first().evaluate(el => getComputedStyle(el).color), "rgb(0, 92, 255)", "The results title uses the site's main color");
+  const reviewTitle = page.locator("#ballotReview .goty-search-head h2");
+  assert.equal(await reviewTitle.textContent(), "All your Game Awards picks");
+  assert.ok(await reviewTitle.evaluate(el => {
+    const style = getComputedStyle(el);
+    return parseFloat(style.fontSize) >= 24 && style.backgroundImage.includes("linear-gradient") && style.backgroundClip === "text";
+  }), "The larger results title uses the title gradient");
   const reviewContent = page.locator("#ballotReview .goty-search-content");
   assert.ok(await reviewContent.evaluate(el => el.scrollHeight > el.clientHeight), "The full desktop grid has a scrollable review surface");
-  await reviewContent.hover({ position:{ x:20, y:100 } });
+  await page.locator("#ballotPoster").hover({ position:{ x:500, y:400 } });
   await page.mouse.wheel(0, 2000);
   await page.waitForFunction(() => document.querySelector("#ballotReview .goty-search-content").scrollTop > 0);
   assert.ok(await reviewContent.evaluate(el => {
