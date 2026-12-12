@@ -537,6 +537,25 @@ async function showBallotReview() {
     const node = await waitForPublicPoster($("#ballotPoster"), markup);
     if (generation !== ballotPreviewGeneration) return;
     node.dataset.ballotReview = "true";
+    const reviewContent = $("#ballotReview .goty-search-content");
+    const previewDocument = node.ownerDocument;
+    previewDocument.addEventListener("wheel", event => {
+      if (event.ctrlKey || !event.deltaY) return;
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? reviewContent.clientHeight : 1;
+      reviewContent.scrollTop += event.deltaY * unit;
+    }, { passive:false });
+    let touchY = null;
+    previewDocument.addEventListener("touchstart", event => {
+      touchY = event.touches.length === 1 ? event.touches[0].screenY : null;
+    }, { passive:true });
+    previewDocument.addEventListener("touchmove", event => {
+      if (touchY === null || event.touches.length !== 1) return;
+      const nextY = event.touches[0].screenY;
+      event.preventDefault();
+      reviewContent.scrollTop += touchY - nextY;
+      touchY = nextY;
+    }, { passive:false });
     for (const item of node.querySelectorAll("[data-ballot-key]")) {
       item.tabIndex = 0; item.setAttribute("role", "button");
       item.setAttribute("aria-label", `Change ${OFFICIAL_GOTY_CATEGORIES.find(([key]) => key === item.dataset.ballotKey)[1]}`);
