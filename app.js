@@ -1050,12 +1050,13 @@ function bindEvents() {
   }
   requestAnimationFrame(syncSectionTabsVisibility);
   window.addEventListener("keydown", (event) => {
-    if (window.innerWidth < 761 || typeof event.key !== "string" || event.key.toLowerCase() !== "f" || event.repeat || event.isComposing) return;
+    if (window.innerWidth < 761 || typeof event.key !== "string" || !["f", "n"].includes(event.key.toLowerCase()) || event.repeat || event.isComposing) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = event.target;
     if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true'], [role='textbox'], dialog[open]")) return;
     event.preventDefault();
-    scrollToSearchArea();
+    if (event.key.toLowerCase() === "n") quickAddGame();
+    else scrollToSearchArea();
   });
   el.brandLink.addEventListener("click", (event) => {
     event.preventDefault();
