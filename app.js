@@ -7193,12 +7193,14 @@ function openFinishedStatsDialog(year = String(new Date().getFullYear()), { year
   }
   renderFinishedStatsDialog(selectedYear, { preserveAll: showYearPicker });
   el.finishedStatsDialog.showModal();
-  if (!collectionUI) void ensureCollectionWorkspace().then(() => { if (el.finishedStatsDialog.open) openUnifiedStatsYear(selectedYear); });
+  if (!collectionUI) void ensureCollectionWorkspace().then(() => { if (el.finishedStatsDialog.open) openUnifiedStatsYear(el.finishedStatsYearSelect.value || selectedYear); });
   syncScrollLock();
 }
 
 function openUnifiedStatsYear(year) {
-  el.finishedStatsYearSelect.innerHTML = ["all", ...finishedStatsYears()].map(value => `<option value="${escapeHtml(value)}">${value === "all" ? escapeHtml(tt("All")) : escapeHtml(value)}</option>`).join("");
+  const years = finishedStatsYears();
+  year = years.includes(String(year)) ? String(year) : "all";
+  el.finishedStatsYearSelect.innerHTML = ["all", ...years].map(value => `<option value="${escapeHtml(value)}">${value === "all" ? escapeHtml(tt("All")) : escapeHtml(value)}</option>`).join("");
   el.finishedStatsYearSelect.value = year;
   renderFinishedStatsDialog(year);
 }
@@ -13341,12 +13343,14 @@ function syncStatsSourceSlider() {
 
 function changeStatsSource(source) {
   if (!["gamelist", "collection"].includes(source) || source === state.statsSource) return;
+  const year = el.finishedStatsYearSelect.value || "all";
   state.statsSource = source;
   syncStatsSourceSlider();
-  openUnifiedStatsYear("all");
-  if (source === "collection") {
+  if (source === "collection" && !collectionUI) {
     void ensureCollectionWorkspace().then(() => {
-      if (el.finishedStatsDialog.open && state.statsSource === "collection") openUnifiedStatsYear("all");
+      if (el.finishedStatsDialog.open && state.statsSource === "collection") openUnifiedStatsYear(el.finishedStatsYearSelect.value || year);
     });
+    return;
   }
+  openUnifiedStatsYear(year);
 }

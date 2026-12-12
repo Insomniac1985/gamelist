@@ -52,7 +52,8 @@ try {
  const current=String(new Date().getFullYear()); const previous=String(Number(current)-1); const older=String(Number(current)-2);
  const game=year=>({id:'finished-'+year,title:'Finished '+year,platform:'Switch',section:'backlog',completedAt:year+'-06-01',releaseDate:'2020-01-01',owners:['Tester'],genres:[],statuses:[],ratings:{},storeLinks:{}});
  const seed=games=>values.set('gamelist-data',JSON.stringify({games,settings:{defaultOwner:'Tester',language:'en',disableLoginAnimation:true}}));
- values.set('shelf-data',JSON.stringify({games:[],sourceGames:[],overrides:{},favoriteGameIds:[]}));
+ const collectionOnly=String(Number(older)-1);
+ values.set('shelf-data',JSON.stringify({games:[previous,collectionOnly].map(year=>({id:'shelf-'+year,title:'Collection '+year,platform:'Switch',createdAt:year+'-06-01',game:true,box:true,manual:true,owners:['Tester']})),sourceGames:[],overrides:{},favoriteGameIds:[]}));
  seed([game(previous)]);
  const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block',timezoneId:'Europe/Madrid'});
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -67,6 +68,18 @@ try {
  assert.match(await page.locator('#finishedStatsTitle').textContent(),new RegExp(current));
  await page.locator('#finishedStatsYearSelect').selectOption(previous,{force:true});
  assert.match(await page.locator('#finishedStatsTitle').textContent(),new RegExp(previous));
+ const switchSource=async source=>{await page.locator(`[data-stats-source-tab="${source}"]`).click();await page.waitForFunction(source=>document.querySelector('#finishedStatsTitle').textContent.includes(source==='collection'?'Games added':'Finished'),source);};
+ await switchSource('collection');
+ assert.equal(await page.locator('#finishedStatsYearSelect').inputValue(),previous,'Keep a year available in both sources');
+ await switchSource('gamelist');
+ assert.equal(await page.locator('#finishedStatsYearSelect').inputValue(),previous,'Keep the shared year when switching back');
+ await switchSource('collection');
+ await page.locator('#finishedStatsYearSelect').selectOption(collectionOnly,{force:true});
+ await page.locator('[data-stats-source-tab="gamelist"]').click();
+ assert.equal(await page.locator('#finishedStatsYearSelect').inputValue(),'all','Reset to All when the collection year is unavailable in Gamelist');
+ await page.locator('[data-stats-source-tab="collection"]').click();
+ assert.equal(await page.locator('#finishedStatsYearSelect').inputValue(),'all','Keep All when switching sources');
+ await page.locator('[data-stats-source-tab="gamelist"]').click();
  await page.locator('#finishedStatsYearSelect').selectOption('all',{force:true});
  assert.equal(await page.locator('#finishedStatsYearSelect').inputValue(),'all');
  await close();
@@ -74,11 +87,17 @@ try {
  await load('list=backlog');
  await page.locator('#completedYearFilter').selectOption(previous,{force:true});
  await open();assert.equal(await page.locator('#finishedStatsYearSelect').inputValue(),previous,'Honor the selected outside year');await close();
+ await open();
+ await page.locator('#finishedStatsYearSelect').selectOption(older,{force:true});
+ await page.locator('[data-stats-source-tab="collection"]').click();
+ assert.equal(await page.locator('#finishedStatsYearSelect').inputValue(),'all','Reset to All when the Gamelist year is unavailable in Collection');
+ await page.locator('[data-stats-source-tab="gamelist"]').click();
+ await close();
  await page.locator('#completedYearFilter').selectOption('all',{force:true});
  await open();assert.equal(await page.locator('#finishedStatsYearSelect').inputValue(),'all','Honor explicitly selected All');await close();
  await load('stats=all');
  await page.locator('#finishedStatsDialog').waitFor({state:'visible'});
  assert.equal(await page.locator('#finishedStatsYearSelect').inputValue(),'all','Preserve explicit all-year links');
  assert.deepEqual(errors,[]);
- console.log('Finished defaults to current year; explicit years, All and links remain available.');
+ console.log('Statistics preserve shared years and All across sources, reset unavailable years to All, and retain current-year defaults and explicit links.');
 } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}
